@@ -145,7 +145,7 @@ _2026-11-06 · Zissi Heftler_
 
 **Status:** Accepted  
 **Context:** An overly broad IAM trust policy can allow any GitHub repository — or any ref within the project repo — to assume the role. Minimal-privilege OIDC matters as much as no stored credentials.  
-**Decision:** Two IAM roles with separate least-privilege policies. CI role: `ecr:GetAuthorizationToken` + `ecr:BatchGetImage` only, trusted on `repo:<owner>/<repo>:pull_request`. CD role: ECR write + `eks:DescribeCluster` + `eks:AccessKubernetesApi`, trusted on `repo:<owner>/<repo>:ref:refs/heads/main`. Both use `StringLike` on `token.actions.githubusercontent.com:sub`.  
+**Decision:** Two IAM roles with separate least-privilege policies. CI role: `ecr:GetAuthorizationToken` + `ecr:BatchGetImage` only, trusted on `repo:<owner>/<repo>:pull_request`. CD role: ECR write + `eks:DescribeCluster` + `eks:AccessKubernetesApi`, trusted on `repo:<owner>/<repo>:ref:refs/heads/main` and `repo:<owner>/<repo>:environment:dev` (the `sub` GitHub issues to `deploy-dev`; the `dev` environment must be restricted to `main`). Both use `StringLike` on `token.actions.githubusercontent.com:sub`.  
 **Consequences:** A PR-time workflow cannot push images. A CD-time workflow cannot run on a PR. Any drift in the trust policy is flagged by Checkov. The two-role structure should be established in `infra/bootstrap/` from week 1.
 
 ---
