@@ -73,8 +73,13 @@ jobs:
           cd -
 
           git add deploy/overlays/dev/kustomization.yaml
-          git commit -m "chore: update dev image to ${TAG} [skip ci]"
-          git push origin main
+          # Redeploying the tag already in the overlay leaves nothing to commit.
+          if git diff --cached --quiet; then
+            echo "Overlay already at ${TAG}, nothing to commit."
+          else
+            git commit -m "chore: update dev image to ${TAG} [skip ci]"
+            git push origin main
+          fi
 
       - name: Configure AWS credentials (OIDC — CD role)
         uses: aws-actions/configure-aws-credentials@v6.3.0
@@ -183,5 +188,10 @@ jobs:
           cd -
 
           git add deploy/overlays/production/kustomization.yaml
-          git commit -m "chore: promote image to production ${TAG} [skip ci]"
-          git push origin main
+          # Redeploying the tag already in the overlay leaves nothing to commit.
+          if git diff --cached --quiet; then
+            echo "Overlay already at ${TAG}, nothing to commit."
+          else
+            git commit -m "chore: promote image to production ${TAG} [skip ci]"
+            git push origin main
+          fi

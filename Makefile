@@ -4,7 +4,7 @@ dev:
 	cd app && pip install -r requirements-dev.txt && uvicorn main:app --reload --port 8000
 
 test:
-	cd app && pytest --cov=. --cov-report=term-missing --cov-fail-under=70
+	cd app && pytest --cov=. --cov-report=term-missing --cov-fail-under=80
 
 bootstrap:
 	cd infra/bootstrap && terraform init && terraform apply
