@@ -111,7 +111,7 @@ jobs:
 
       - name: Log in to ECR
         id: ecr-login
-        uses: aws-actions/amazon-ecr-login@v2.2.0
+        uses: aws-actions/amazon-ecr-login@v2.2.1
 
       - name: Set image tag
         id: tag
