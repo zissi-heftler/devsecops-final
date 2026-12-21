@@ -1,4 +1,4 @@
-.PHONY: dev test bootstrap up down kubeconfig
+.PHONY: dev test bootstrap up down kubeconfig argocd
 
 dev:
 	cd app && pip install -r requirements-dev.txt && uvicorn main:app --reload --port 8000
@@ -22,3 +22,10 @@ down:
 # Convenience: wire kubectl to the cluster after make up
 kubeconfig:
 	aws eks update-kubeconfig --region us-east-1 --name devsecops-final
+
+# Argo CD dashboard: prints the initial admin password, then port-forwards the
+# server to http://localhost:8080 (user: admin). Ctrl+C stops the forward.
+argocd:
+	@echo "Argo CD: http://localhost:8080  user: admin"
+	@echo "password: $$(kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d)"
+	kubectl port-forward svc/argocd-server -n argocd 8080:80

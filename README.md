@@ -78,6 +78,7 @@ make test       # pytest + 80% coverage gate (e2e tests excluded)
 make bootstrap  # run once: S3 state bucket, ECR, IAM OIDC
 make up         # each session: EKS cluster + Argo CD (10–15 min)
 make kubeconfig # wire kubectl after make up
+make argocd     # Argo CD dashboard at http://localhost:8080 (port-forward, Ctrl+C to stop)
 make down       # end of session: delete Argo CD apps, then terraform destroy
 
 # If cluster was recreated mid-session and ECR tag already exists (immutable):
