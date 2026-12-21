@@ -16,6 +16,14 @@ on:
 permissions:
   contents: read
 
+# Only one CD run may push overlay commits to main at a time. Without this,
+# back-to-back merges start parallel runs whose `git push` calls race, and
+# deploy-prod's `git pull` can read a stale overlay. cancel-in-progress is
+# false so a queued run waits instead of cancelling a deploy already underway.
+concurrency:
+  group: cd
+  cancel-in-progress: false
+
 jobs:
   deploy-dev:
     name: Deploy to dev
