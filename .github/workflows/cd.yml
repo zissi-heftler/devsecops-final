@@ -69,6 +69,31 @@ jobs:
             echo "TAG=sha-${SHORT_SHA}" >> "$GITHUB_OUTPUT"
           fi
 
+      # Verify the image was signed by ci.yml on main before it is deployed.
+      # Runs before the overlay commit, so an unsigned or foreign image is never
+      # written into deploy/. ci.yml signs with keyless cosign (build-push job).
+      - name: Configure AWS credentials for verification (OIDC — CD role)
+        uses: aws-actions/configure-aws-credentials@v6.3.0
+        with:
+          role-to-assume: ${{ secrets.CD_ROLE_ARN }}
+          aws-region: us-east-1
+          audience: sts.amazonaws.com
+
+      - name: Log in to ECR for verification
+        uses: aws-actions/amazon-ecr-login@v2.2.1
+
+      - name: Install cosign
+        uses: sigstore/cosign-installer@v4.1.3
+
+      - name: Verify image signature (ci.yml on main)
+        env:
+          IMAGE: ${{ secrets.ECR_REGISTRY }}:${{ steps.tag.outputs.TAG }}
+        run: |
+          cosign verify \
+            --certificate-identity "https://github.com/${{ github.repository }}/.github/workflows/ci.yml@refs/heads/main" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+            "$IMAGE"
+
       - name: Update dev image tag
         env:
           TAG: ${{ steps.tag.outputs.TAG }}
@@ -181,6 +206,30 @@ jobs:
             SHORT_SHA=$(echo "${{ github.event.workflow_run.head_sha }}" | cut -c1-7)
             echo "TAG=sha-${SHORT_SHA}" >> "$GITHUB_OUTPUT"
           fi
+
+      # Verify again: production can be started by hand with any tag, so it must
+      # not rely on deploy-dev having checked it.
+      - name: Configure AWS credentials for verification (OIDC — CD role)
+        uses: aws-actions/configure-aws-credentials@v6.3.0
+        with:
+          role-to-assume: ${{ secrets.CD_ROLE_ARN }}
+          aws-region: us-east-1
+          audience: sts.amazonaws.com
+
+      - name: Log in to ECR for verification
+        uses: aws-actions/amazon-ecr-login@v2.2.1
+
+      - name: Install cosign
+        uses: sigstore/cosign-installer@v4.1.3
+
+      - name: Verify image signature (ci.yml on main)
+        env:
+          IMAGE: ${{ secrets.ECR_REGISTRY }}:${{ steps.tag.outputs.TAG }}
+        run: |
+          cosign verify \
+            --certificate-identity "https://github.com/${{ github.repository }}/.github/workflows/ci.yml@refs/heads/main" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+            "$IMAGE"
 
       - name: Promote image to production
         env:
