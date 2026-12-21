@@ -163,6 +163,9 @@ data "aws_iam_policy_document" "cd_assume" {
         # the ref. It carries no branch, so the dev environment itself must be
         # restricted to main in the GitHub repo settings.
         "repo:${var.github_org}@*/${var.github_repo}@*:environment:dev",
+        # cd.yml deploy-prod: same reasoning as dev. The production environment
+        # must also be restricted to main in the GitHub repo settings.
+        "repo:${var.github_org}@*/${var.github_repo}@*:environment:production",
       ]
     }
 
