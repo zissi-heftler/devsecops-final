@@ -55,7 +55,7 @@ _2026-11-06 · Zissi Heftler_
 
 **Status:** Accepted  
 **Context:** Gates that fire too often get bypassed; gates that never fire are invisible.  
-**Decision:** Block merges on: secrets detected anywhere in the diff, critical CVEs in the container image, **high-severity** Bandit findings (`bandit -l -i`, level HIGH). Report medium/high CVEs and medium Bandit findings as PR annotations. Suppress informational findings.  
+**Decision:** Block merges on: secrets detected anywhere in the diff, critical CVEs in the container image, **high-severity** Bandit findings (`bandit -lll -i`, HIGH only), and any known CVE in `app/requirements.txt` or `app/requirements-dev.txt` (pip-audit, which cannot filter by severity). Report medium/high CVEs and medium Bandit findings as PR annotations. Suppress informational findings.  
 **Consequences:** Pipeline stays meaningful. Bandit HIGH catches the string-concatenation SQL pattern used in the demo branch. Demo story: plant a secret or add a vulnerable dep, show block, fix it, show pass.
 
 ---
@@ -109,7 +109,7 @@ _2026-11-06 · Zissi Heftler_
 
 **Status:** Accepted  
 **Context:** Need security checks covering code, dependencies, secrets, container images, and IaC — without overloading the pipeline.  
-**Decision:** Bandit (Python SAST — block on HIGH), pip-audit (SCA — block on critical CVE), Gitleaks (secrets — block on any), **Trivy (container CVEs — block on critical, runs in `ci.yml` after `docker build` — pre-merge on PRs, pre-push on main)**, Checkov (Terraform + Dockerfile IaC). Plus GitHub secret scanning + push protection and Dependabot. All five gates run in `ci.yml`. The `build-push` job (ECR push, CD role, main only) is the final job in `ci.yml` and only runs after all five gates pass. `cd.yml` deploys the already-pushed image — it never builds.  
+**Decision:** Bandit (Python SAST — block on HIGH), pip-audit (SCA — block on any known CVE in app and dev requirements), Gitleaks (secrets — block on any), **Trivy (container CVEs — block on critical, runs in `ci.yml` after `docker build` — pre-merge on PRs, pre-push on main)**, Checkov (Terraform + Dockerfile IaC). Plus GitHub secret scanning + push protection and Dependabot. All five gates run in `ci.yml`. The `build-push` job (ECR push, CD role, main only) is the final job in `ci.yml` and only runs after all five gates pass. `cd.yml` deploys the already-pushed image — it never builds.  
 **Consequences:** Trivy runs before any image reaches ECR. Each tool has a single clear job. Build-once: the image that passed all gates is the exact image deployed to both dev and production.
 
 ---
@@ -156,7 +156,7 @@ _2026-11-06 · Zissi Heftler_
 |------|------------|
 | Argo CD | A Kubernetes-native GitOps controller. Watches a Git repo and syncs the cluster to match it. |
 | AWS Budgets | AWS service that sends email or SNS alerts when actual or forecasted spend crosses a threshold. No CloudWatch setup required. |
-| Bandit | Python SAST tool. Flags insecure coding patterns; `-l -i` flags HIGH-severity issues including SQL string concatenation. |
+| Bandit | Python SAST tool. Flags insecure coding patterns; `-lll -i` flags HIGH-severity issues only, including SQL string concatenation. |
 | Branch protection | A GitHub setting (or ruleset) requiring CI checks and PR approval before code merges to main. |
 | Checkov | Static analysis tool for Terraform and Dockerfile misconfigs. Runs in CI on IaC changes. |
 | CVE | Common Vulnerabilities and Exposures. A public registry of known security vulnerabilities, each with a severity rating. |
@@ -275,7 +275,7 @@ repo/
 | GitOps engine | Argo CD via Terraform helm_release; restored by terraform apply | ADR-0008 |
 | Config | Kustomize overlays; dev auto-syncs; production auto-promotes after e2e gate | ADR-0009 |
 | Security gates | Block on critical CVEs and high-severity Bandit findings; annotate medium | ADR-0004 |
-| Security tools | Bandit (HIGH) + pip-audit + Gitleaks + Trivy (ci.yml, pre-merge) + Checkov + secret scanning + Dependabot | ADR-0010 |
+| Security tools | Bandit (HIGH, `-lll`) + pip-audit (any known CVE, app + dev requirements) + Gitleaks + Trivy (ci.yml, pre-merge) + Checkov + secret scanning + Dependabot | ADR-0010 |
 | Image tag update | GitHub App on ruleset bypass list; paths-ignore: deploy/** on ci.yml prevents loop | ADR-0007 |
 | Monitoring | kubectl top + AWS Budgets alert (week 1, never cut) + Argo CD UI | ADR-0005 |
 | Tests | pytest + FastAPI TestClient + pytest-cov; 80% minimum enforced in CI | — |
