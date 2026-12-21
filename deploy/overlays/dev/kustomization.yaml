@@ -9,4 +9,4 @@ resources:
 images:
 - name: items-api
   newName: 104402277595.dkr.ecr.us-east-1.amazonaws.com/devsecops-final
-  newTag: sha-5f7cb9c
+  newTag: sha-7ce7de4
