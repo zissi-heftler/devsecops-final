@@ -36,10 +36,11 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install bandit==1.8.0
-      - run: bandit -r app/ -l -i -x app/tests
+      # -lll = HIGH severity only (ADR-0004); -i = report at every confidence level.
+      - run: bandit -r app/ -lll -i -x app/tests
 
   pip-audit:
-    name: pip-audit SCA (block on critical CVE)
+    name: pip-audit SCA (block on any known CVE)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
@@ -47,7 +48,9 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install pip-audit==2.7.3
+      # Scans both runtime and dev requirements; requirements-dev.txt includes requirements.txt.
       - run: pip-audit -r app/requirements.txt
+      - run: pip-audit -r app/requirements-dev.txt
 
   gitleaks:
     name: Gitleaks (block on any secret)
