@@ -131,7 +131,7 @@ jobs:
         run: |
           PUSH_SHA=$(git rev-parse HEAD)
           echo "Waiting for Argo CD to sync to ${PUSH_SHA}"
-          for i in $(seq 1 30); do
+          for i in $(seq 1 60); do
             SYNCED_SHA=$(kubectl get application/items-api-dev -n argocd \
               -o jsonpath='{.status.sync.revision}' 2>/dev/null || echo "")
             STATUS=$(kubectl get application/items-api-dev -n argocd \
@@ -140,11 +140,11 @@ jobs:
               echo "Synced."
               break
             fi
-            if [ "$i" -eq 30 ]; then
+            if [ "$i" -eq 60 ]; then
               echo "Timed out (synced=${SYNCED_SHA:-none}, want=${PUSH_SHA})"
               exit 1
             fi
-            echo "  attempt ${i}/30: revision=${SYNCED_SHA:-none} status=${STATUS:-unknown}"
+            echo "  attempt ${i}/60: revision=${SYNCED_SHA:-none} status=${STATUS:-unknown}"
             sleep 10
           done
 
@@ -267,12 +267,12 @@ jobs:
       # Same check as deploy-dev, against the production Application: wait until
       # Argo CD reports Synced at the exact commit we just pushed. Without this,
       # a green run only means the overlay commit was pushed, not that it is live.
-      # 30 x 10 s = 5 min; covers Argo CD's default 3-minute polling interval.
+      # 60 x 10 s = 10 min; covers Argo CD polling plus slower syncs (a 5 min window timed out once).
       - name: Wait for Argo CD to sync production to the new commit
         run: |
           PUSH_SHA=$(git rev-parse HEAD)
           echo "Waiting for Argo CD to sync production to ${PUSH_SHA}"
-          for i in $(seq 1 30); do
+          for i in $(seq 1 60); do
             SYNCED_SHA=$(kubectl get application/items-api-production -n argocd \
               -o jsonpath='{.status.sync.revision}' 2>/dev/null || echo "")
             STATUS=$(kubectl get application/items-api-production -n argocd \
@@ -281,11 +281,11 @@ jobs:
               echo "Synced."
               break
             fi
-            if [ "$i" -eq 30 ]; then
+            if [ "$i" -eq 60 ]; then
               echo "Timed out (synced=${SYNCED_SHA:-none}, want=${PUSH_SHA})"
               exit 1
             fi
-            echo "  attempt ${i}/30: revision=${SYNCED_SHA:-none} status=${STATUS:-unknown}"
+            echo "  attempt ${i}/60: revision=${SYNCED_SHA:-none} status=${STATUS:-unknown}"
             sleep 10
           done
 
