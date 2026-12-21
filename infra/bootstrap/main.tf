@@ -140,7 +140,7 @@ resource "aws_iam_role_policy" "ci" {
   policy = data.aws_iam_policy_document.ci_policy.json
 }
 
-# ── CD IAM role (ECR write + EKS; trusted on refs/heads/main) ────────────────
+# ── CD IAM role (ECR write + EKS; trusted on main + dev environment) ────────────────
 # ADR-0014: ECR push + eks:DescribeCluster + eks:AccessKubernetesApi.
 
 data "aws_iam_policy_document" "cd_assume" {
@@ -156,7 +156,14 @@ data "aws_iam_policy_document" "cd_assume" {
     condition {
       test     = "StringLike"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:${var.github_org}@*/${var.github_repo}@*:ref:refs/heads/main"]
+      values = [
+        # ci.yml build-push (no environment)
+        "repo:${var.github_org}@*/${var.github_repo}@*:ref:refs/heads/main",
+        # cd.yml deploy-dev: a job with `environment:` gets this sub instead of
+        # the ref. It carries no branch, so the dev environment itself must be
+        # restricted to main in the GitHub repo settings.
+        "repo:${var.github_org}@*/${var.github_repo}@*:environment:dev",
+      ]
     }
 
     condition {
