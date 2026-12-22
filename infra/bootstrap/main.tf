@@ -122,9 +122,12 @@ data "aws_iam_policy_document" "ci_policy" {
   }
 
   statement {
-    effect    = "Allow"
-    actions   = ["s3:GetObject"]
-    resources = ["${aws_s3_bucket.tf_state.arn}/cluster/terraform.tfstate"]
+    effect  = "Allow"
+    actions = ["s3:GetObject"]
+    resources = [
+      "${aws_s3_bucket.tf_state.arn}/cluster/terraform.tfstate",
+      "${aws_s3_bucket.tf_state.arn}/bootstrap/terraform.tfstate",
+    ]
   }
 
   # Refresh EKS, its node group and access entries.
