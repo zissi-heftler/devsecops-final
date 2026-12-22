@@ -36,7 +36,7 @@ resource "aws_eks_cluster" "main" {
   }
 
   access_config {
-    authentication_mode                         = "API"
+    authentication_mode = "API"
     # Automatically grant the IAM entity that runs terraform apply cluster-admin
     # access via an access entry.  Without this, only explicitly added principals
     # can reach the API — which blocks the helm and kubectl providers.
@@ -126,6 +126,28 @@ resource "aws_eks_access_entry" "cd" {
   cluster_name  = aws_eks_cluster.main.name
   principal_arn = var.cd_role_arn
   type          = "STANDARD"
+}
+
+# CI plan role (read-only): view-only access, so `terraform plan` on pull
+# requests can refresh Kubernetes objects without being able to change them.
+resource "aws_eks_access_entry" "ci" {
+  count         = var.ci_role_arn == null ? 0 : 1
+  cluster_name  = aws_eks_cluster.main.name
+  principal_arn = var.ci_role_arn
+  type          = "STANDARD"
+}
+
+resource "aws_eks_access_policy_association" "ci_view" {
+  count         = var.ci_role_arn == null ? 0 : 1
+  cluster_name  = aws_eks_cluster.main.name
+  principal_arn = var.ci_role_arn
+  policy_arn    = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSViewPolicy"
+
+  access_scope {
+    type = "cluster"
+  }
+
+  depends_on = [aws_eks_access_entry.ci]
 }
 
 resource "aws_eks_access_policy_association" "cd_admin" {

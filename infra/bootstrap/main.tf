@@ -110,22 +110,61 @@ data "aws_iam_policy_document" "ci_assume" {
   }
 }
 
+# Read-only role for `terraform plan` on pull requests (infra/cluster). Never
+# writes: PR code is untrusted, so PR jobs must not hold write credentials.
+# The plan runs with -lock=false, so it does not write a lock file to S3 either.
 data "aws_iam_policy_document" "ci_policy" {
-  # GetAuthorizationToken is a global ECR action — resource must be "*"
+  # Read the cluster module's remote state (no write, no lock).
   statement {
     effect    = "Allow"
-    actions   = ["ecr:GetAuthorizationToken"]
-    resources = ["*"]
+    actions   = ["s3:ListBucket"]
+    resources = [aws_s3_bucket.tf_state.arn]
   }
 
   statement {
+    effect    = "Allow"
+    actions   = ["s3:GetObject"]
+    resources = ["${aws_s3_bucket.tf_state.arn}/cluster/terraform.tfstate"]
+  }
+
+  # Refresh EKS, its node group and access entries.
+  statement {
     effect = "Allow"
     actions = [
-      "ecr:BatchGetImage",
-      "ecr:GetDownloadUrlForLayer",
-      "ecr:BatchCheckLayerAvailability",
+      "eks:DescribeCluster",
+      "eks:ListNodegroups",
+      "eks:DescribeNodegroup",
+      "eks:ListAccessEntries",
+      "eks:DescribeAccessEntry",
+      "eks:ListAssociatedAccessPolicies",
+      "eks:ListAccessPolicies",
+      "eks:ListTagsForResource",
     ]
-    resources = [aws_ecr_repository.app.arn]
+    resources = [
+      "arn:aws:eks:${var.aws_region}:*:cluster/${var.project}",
+      "arn:aws:eks:${var.aws_region}:*:nodegroup/${var.project}/*/*",
+    ]
+  }
+
+  # Refresh the cluster and node IAM roles.
+  statement {
+    effect = "Allow"
+    actions = [
+      "iam:GetRole",
+      "iam:GetRolePolicy",
+      "iam:ListRolePolicies",
+      "iam:ListAttachedRolePolicies",
+      "iam:ListInstanceProfilesForRole",
+      "iam:ListRoleTags",
+    ]
+    resources = ["arn:aws:iam::*:role/${var.project}-*"]
+  }
+
+  # Describe-only API: AWS requires "*" as the resource.
+  statement {
+    effect    = "Allow"
+    actions   = ["ec2:Describe*"]
+    resources = ["*"]
   }
 }
 

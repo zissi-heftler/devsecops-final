@@ -93,6 +93,62 @@ jobs:
       - name: Scan Terraform
         run: checkov -d infra/ --framework terraform --config-file .checkov.yaml
 
+  # Read-only plan of infra/cluster, so a PR shows what it would change in AWS.
+  # Uses the CI role (ADR-0014): read-only, trusted on pull_request only.
+  # Limited to infra/cluster: infra/bootstrap keeps local state, which CI cannot see.
+  terraform-plan:
+    name: Terraform plan (infra/cluster, read-only)
+    runs-on: ubuntu-latest
+    # Fork PRs get no OIDC token and no secrets, so skip them instead of failing.
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    permissions:
+      id-token: write
+      contents: read
+    defaults:
+      run:
+        working-directory: infra/cluster
+    env:
+      TF_VAR_cd_role_arn: ${{ secrets.CD_ROLE_ARN }}
+      TF_VAR_ci_role_arn: ${{ secrets.CI_ROLE_ARN }}
+
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.10.5"
+
+      - name: Configure AWS credentials (OIDC — CI role, read-only)
+        uses: aws-actions/configure-aws-credentials@v6.3.0
+        with:
+          role-to-assume: ${{ secrets.CI_ROLE_ARN }}
+          aws-region: us-east-1
+          audience: sts.amazonaws.com
+
+      - name: Format and validate
+        working-directory: infra
+        run: terraform fmt -check -recursive
+
+      - run: terraform init -input=false
+      - run: terraform validate
+
+      # -lock=false: plan only reads state, and the CI role has no write access
+      # to the state bucket. set -o pipefail keeps plan's exit code, not tee's.
+      - name: Plan
+        run: |
+          set -o pipefail
+          terraform plan -input=false -lock=false -no-color | tee plan.txt
+
+      - name: Publish plan to the job summary
+        if: always()
+        run: |
+          {
+            echo "## Terraform plan (infra/cluster)"
+            echo '```'
+            tail -c 60000 plan.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
   build-push:
     name: Build and push to ECR (main only)
     runs-on: ubuntu-latest
