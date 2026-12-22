@@ -4,12 +4,12 @@ DevSecOps final project — Python FastAPI service deployed on AWS EKS via GitOp
 
 ## Stack
 
-- **App**: FastAPI + SQLite (`/health`, `/items` CRUD, non-root container)
-- **CI**: GitHub Actions — pytest (80% cov), Bandit HIGH, pip-audit, Gitleaks, Trivy, Checkov; image pushed to ECR on main
-- **CD**: GitHub Actions — deploy-dev → e2e smoke tests → deploy-prod; Argo CD auto-syncs both environments
+- **App**: FastAPI + SQLite (`/health`, `/items` CRUD incl. DELETE, non-root container)
+- **CI**: GitHub Actions — pytest (80% cov), Bandit HIGH, pip-audit (app + dev requirements), Gitleaks, Trivy, Checkov, read-only Terraform plan on PRs; image pushed to ECR and signed with cosign on main
+- **CD**: GitHub Actions — deploy-dev → e2e smoke tests → deploy-prod; each deploy verifies the cosign signature and waits for Argo CD to sync
 - **IaC**: Terraform — S3 remote state, ECR, IAM OIDC, EKS (t3.medium), Argo CD via Helm
 - **GitOps**: Argo CD + Kustomize overlays (dev / production)
-- **Auth**: GitHub OIDC → two scoped IAM roles (CI read-only ECR, CD ECR push + EKS)
+- **Auth**: GitHub OIDC → two scoped IAM roles (CI read-only, used for `terraform plan`; CD ECR push + EKS)
 
 ---
 
@@ -17,19 +17,20 @@ DevSecOps final project — Python FastAPI service deployed on AWS EKS via GitOp
 
 ```
 PR opened
-  └── ci.yml: pytest · Bandit · pip-audit · Gitleaks · Trivy · Checkov
+  └── ci.yml: pytest · Bandit · pip-audit · Gitleaks · Trivy · Checkov · terraform plan
       (all gates must pass — build-push skipped on PRs)
 
 Merged to main
-  └── ci.yml: same gates + build-push to ECR (sha-<git-short-sha>)
+  └── ci.yml: same gates + build-push to ECR (sha-<git-short-sha>), then cosign signing
       └── cd.yml (triggered on ci.yml success):
-            deploy-dev:  kustomize edit set image → push overlay commit
+            deploy-dev:  verify cosign signature → kustomize edit set image → push overlay commit
                          → poll Argo CD until Synced at new commit
                          → kubectl rollout status (dev)
                          → e2e smoke tests via port-forward
             deploy-prod: (only if deploy-dev passes)
-                         kustomize edit set image → push overlay commit
-                         → Argo CD auto-syncs production
+                         verify cosign signature → kustomize edit set image → push overlay commit
+                         → poll Argo CD until Synced at new commit
+                         → kubectl rollout status (production)
 ```
 
 ---
@@ -96,7 +97,7 @@ app/
   tests/test_e2e.py     # smoke tests — run by cd.yml via port-forward (not in make test)
   pytest.ini            # excludes e2e marker from default pytest run
 deploy/
-  base/                 # Deployment + ClusterIP Service
+  base/                 # Deployment, ClusterIP Service, NetworkPolicy
   overlays/dev/         # image tag — updated by cd.yml on every main push
   overlays/production/  # image tag — promoted by cd.yml after e2e passes
 infra/
@@ -115,5 +116,5 @@ DESIGN.md               # all architecture decisions (ADR-0001 – ADR-0014)
 ## Cost controls
 
 - EKS cluster **destroyed after every session** (`make down`)
-- AWS Budgets alert at **$30** — set up in week 1, never cut
+- AWS Budgets alert at **$20** (monthly, alerts at 85% and 100% of actual spend) — never cut
 - `make down` two-step: delete Argo CD apps first → `terraform destroy` (avoids finalizer hangs)
