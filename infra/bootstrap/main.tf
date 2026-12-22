@@ -83,8 +83,8 @@ locals {
   repo_ref = "${var.github_org}/${var.github_repo}"
 }
 
-# ── CI IAM role (read-only ECR; trusted on pull_request) ─────────────────────
-# ADR-0014: ecr:GetAuthorizationToken + ecr:BatchGetImage only.
+# ── CI IAM role (read-only plan; trusted on pull_request) ────────────────────
+# ADR-0014: used only by the terraform-plan job in ci.yml. Read-only policy below.
 
 data "aws_iam_policy_document" "ci_assume" {
   statement {
