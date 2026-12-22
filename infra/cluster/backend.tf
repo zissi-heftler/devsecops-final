@@ -13,3 +13,5 @@ terraform {
     use_lockfile = true
   }
 }
+
+# Test PR: exercises the terraform-plan CI job (comment only, no resource change).
