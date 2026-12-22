@@ -99,8 +99,13 @@ jobs:
   terraform-plan:
     name: Terraform plan (infra/cluster, read-only)
     runs-on: ubuntu-latest
-    # Fork PRs get no OIDC token and no secrets, so skip them instead of failing.
-    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    # Fork PRs get no OIDC token and no secrets, and Dependabot PRs get no
+    # repository secrets (its own secrets store is separate). Skip both instead
+    # of failing. Dependabot PRs are still covered by the other gates.
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.actor != 'dependabot[bot]'
     permissions:
       id-token: write
       contents: read
