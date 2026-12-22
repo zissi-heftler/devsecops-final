@@ -47,7 +47,7 @@ _2026-11-06 · Zissi Heftler_
 **Status:** Accepted  
 **Context:** Need a model that demonstrates protected main, PRs, and review without GitFlow's overhead.  
 **Decision:** All work on feature branches; PRs into main; CI runs on merge. Main is always deployable.  
-**Consequences:** Simple to operate solo. Second GitHub account provides required PR approval.
+**Consequences:** Simple to operate solo. The main ruleset requires one approving review. There is no second GitHub account: the repo owner approves and merges.
 
 ---
 
@@ -73,7 +73,7 @@ _2026-11-06 · Zissi Heftler_
 
 **Status:** Accepted  
 **Context:** App must demonstrate security scanning but must not keep a known vulnerability permanently on the main branch.  
-**Decision:** Python FastAPI, SQLite backend, `/health` + `/items` CRUD (GET + POST). No permanent vulnerability on main. The SQL injection demo lives on a long-lived branch `demo/bandit-finding` — a PR from that branch to main is used as the live demo for Act 3 (Bandit HIGH blocks the merge). The branch is never merged.  
+**Decision:** Python FastAPI, SQLite backend, `/health` + `/items` CRUD (GET, POST, DELETE). No permanent vulnerability on main. The SQL injection demo lives on a long-lived branch `demo/bandit-finding` — a PR from that branch to main is used as the live demo for Act 3 (Bandit HIGH blocks the merge). The branch is never merged.  
 **Consequences:** Main is always clean. The demo branch gives a live CI block to show without a known bad pattern in production history. The branch protection rule (Bandit HIGH gate) will itself block the merge, making the demo self-documenting.
 
 ---
@@ -81,8 +81,8 @@ _2026-11-06 · Zissi Heftler_
 ### ADR-0007 — GitHub App on ruleset bypass list for image tag commits
 
 **Status:** Accepted  
-**Context:** CI must commit an updated image tag to `deploy/` after a build. Main is protected by a branch **ruleset** that requires PR review. The built-in `GITHUB_TOKEN` bypass does not reliably work with rulesets the same way it does with legacy branch protection rules.  
-**Decision:** Create a GitHub App installed on the repo. Register the app's identity in the branch ruleset bypass list. CI uses `actions/create-github-app-token` to mint a short-lived installation token and commits the image tag update with it. `ci.yml` sets `paths-ignore: ['deploy/**']` so the tag commit does not re-trigger another CI run, preventing an infinite loop.  
+**Context:** The deploy workflow (`cd.yml`) must commit an updated image tag to `deploy/` after a build. Main is protected by a branch **ruleset** that requires PR review. The built-in `GITHUB_TOKEN` bypass does not reliably work with rulesets the same way it does with legacy branch protection rules.  
+**Decision:** Create a GitHub App installed on the repo. Register the app's identity in the branch ruleset bypass list. `cd.yml` uses `actions/create-github-app-token` to mint a short-lived installation token and commits the image tag update with it. `ci.yml` sets `paths-ignore: ['deploy/**']` so the tag commit does not re-trigger another CI run, preventing an infinite loop.  
 **Consequences:** App identity is explicit and auditable in the bypass list. `paths-ignore: ['deploy/**']` on `ci.yml` is mandatory — without it every tag commit starts another build. Using a GitHub App token is the correct approach for ruleset bypass.
 
 ---
@@ -100,7 +100,7 @@ _2026-11-06 · Zissi Heftler_
 
 **Status:** Accepted  
 **Context:** Production promotion needs a gate that is both meaningful and automated. A PR-based flow with a manual reviewer adds friction without safety if no actual manual testing is performed.  
-**Decision:** `cd.yml` runs two jobs in sequence after CI passes on `main`. `deploy-dev` updates `deploy/overlays/dev/`, commits the overlay (GitHub App token, `[skip ci]`), waits for Argo CD to report sync+healthy via `kubectl rollout status` (using the CD role's OIDC — no stored Argo CD token), then runs e2e smoke tests against the live dev cluster via `kubectl port-forward`. Only if all e2e tests pass does `deploy-prod` run, which updates `deploy/overlays/production/` and lets Argo CD auto-sync production. Roll back by running `git revert` on the overlay commit; Argo CD syncs the previous tag automatically for the affected environment.  
+**Decision:** `cd.yml` runs two jobs in sequence after CI passes on `main`. `deploy-dev` updates `deploy/overlays/dev/`, commits the overlay (GitHub App token, `[skip ci]`), waits for Argo CD to report sync+healthy via `kubectl rollout status` (using the CD role's OIDC — no stored Argo CD token), then runs e2e smoke tests against the live dev cluster via `kubectl port-forward`. Only if all e2e tests pass does `deploy-prod` run. It updates `deploy/overlays/production/`, waits for Argo CD to sync that commit, and checks the production rollout. Both deploy jobs verify the image's cosign signature (identity: `ci.yml` on main) before writing an overlay commit. Roll back by running `git revert` on the overlay commit; Argo CD syncs the previous tag automatically for the affected environment.  
 **Consequences:** E2e tests are the real production gate — not documentation. Production only receives builds proven to work in dev. No second GitHub account. No stored Argo CD token; `kubectl rollout status` replaces `argocd app wait` and survives cluster recreation without secret rotation.
 
 ---
@@ -186,7 +186,7 @@ _2026-11-06 · Zissi Heftler_
 
 **Risk 1 — Week 3 EKS Terraform (high).** EKS nodes frequently need IAM, security group, or CNI debugging on first setup. This is the most likely source of schedule slip. Mitigate: start the week early; use the community `terraform-aws-modules/eks` module to reduce boilerplate; allow it to spill one day into week 4 before triggering the cut list.
 
-**Risk 2 — Cost overrun (medium).** The EKS control plane charges ~$73/month whether or not workloads are running. A forgotten `make down` turns into a surprise bill. Mitigate: `make down` after every session, **AWS Budgets alert at $30** (set in week 1, on the never-cut list), check the AWS Cost Explorer dashboard at the start of each session.
+**Risk 2 — Cost overrun (medium).** The EKS control plane charges ~$73/month whether or not workloads are running. A forgotten `make down` turns into a surprise bill. Mitigate: `make down` after every session, **AWS Budgets alert at $20** (set in week 1, on the never-cut list), check the AWS Cost Explorer dashboard at the start of each session.
 
 **Risk 3 — Pipeline complexity (medium).** Nine moving parts connect in sequence: GitHub OIDC → ECR → EKS → Argo CD → Kustomize → five security tools. A failure anywhere stops the whole chain. Mitigate: get each layer working end-to-end before adding the next. Never wire two new layers in the same session.
 
@@ -209,25 +209,25 @@ _2026-11-06 · Zissi Heftler_
 **Optional items (revisit only in week 7 if ahead of schedule):**
 - kube-prometheus-stack (cut in ADR-0005; would add monitoring depth)
 - Argo CD Slack notifications (~1 hr; makes sync events visible in a channel)
-- Kubernetes NetworkPolicy resources (adds real network security depth)
-- SBOM generation with Syft + cosign image signing (~2 hrs; advanced supply-chain security)
+- ~~Kubernetes NetworkPolicy resources~~ built: `deploy/base/networkpolicy.yaml`
+- ~~SBOM generation with Syft + cosign image signing~~ built: SBOM in ci.yml, cosign signing in ci.yml, verification in cd.yml
 
 ---
 
 ## Final Summary
 
-A Python FastAPI service (SQLite, two endpoints) deployed on AWS EKS via GitOps. Five security tools and two GitHub-native features (secret scanning + Dependabot) run in CI/CD; gates block on critical CVEs and high-severity code findings. All AWS access uses scoped GitHub OIDC — two separate IAM roles, CI read-only and CD write.
+A Python FastAPI service (SQLite, two endpoints) deployed on AWS EKS via GitOps. Five security tools and two GitHub-native features (secret scanning + Dependabot) run in CI/CD; gates block on any known dependency CVE, critical container CVEs and high-severity code findings. All AWS access uses scoped GitHub OIDC — two separate IAM roles, CI read-only and CD write.
 
 ### Repository layout
 
 ```
 repo/
 ├── app/
-│   ├── main.py          # /health + /items CRUD
+│   ├── main.py          # /health + /items CRUD (GET, POST, DELETE)
 │   ├── requirements.txt
 │   └── tests/           # pytest + TestClient
 ├── deploy/
-│   ├── base/            # Kubernetes Deployment + ClusterIP Service
+│   ├── base/            # Deployment, ClusterIP Service, NetworkPolicy
 │   └── overlays/
 │       ├── dev/         # image tag patch, namespace: dev — updated by cd.yml after CI passes
 │       └── production/  # image tag patch, namespace: production
@@ -244,11 +244,11 @@ repo/
 
 ### CI/CD flow
 
-**PR opened →** `ci.yml`: test (pytest, 80% coverage), Bandit (HIGH), pip-audit, Gitleaks, Checkov, docker build + Trivy scan on local image (block on critical CVE). PR reviewed and merged.
+**PR opened →** `ci.yml`: test (pytest, 80% coverage), Bandit (HIGH), pip-audit (app + dev requirements), Gitleaks, Checkov, Terraform plan of `infra/cluster` (read-only CI role), docker build + Trivy scan on local image (block on critical CVE). PR reviewed and merged.
 
 **Push to main →** `ci.yml` completes all checks, then `build-push` job pushes image to ECR (OIDC, CD role, tagged `sha-$(git rev-parse HEAD)`). `cd.yml` triggers when `ci.yml` succeeds:
-1. `deploy-dev`: `kustomize edit set image` updates `deploy/overlays/dev/`, commits (GitHub App token, `[skip ci]`), Argo CD auto-syncs dev, `kubectl rollout status` confirms healthy, e2e smoke tests pass.
-2. `deploy-prod` (only if `deploy-dev` passes): updates `deploy/overlays/production/`, Argo CD auto-syncs production.
+1. `deploy-dev`: verifies the cosign signature, `kustomize edit set image` updates `deploy/overlays/dev/`, commits (GitHub App token, `[skip ci]`), Argo CD auto-syncs dev, `kubectl rollout status` confirms healthy, e2e smoke tests pass.
+2. `deploy-prod` (only if `deploy-dev` passes): verifies the signature, updates `deploy/overlays/production/`, waits for Argo CD to sync production, checks the rollout.
 
 **Rollback →** `git revert` the image tag overlay commit. Push. Argo CD syncs the previous tag automatically for the affected environment.
 
@@ -268,9 +268,9 @@ repo/
 | Kubernetes | EKS, t3.medium node, Terraform-managed, destroy-after-session | ADR-0001 |
 | Service exposure | ClusterIP; demo via `kubectl port-forward`; `make down` deletes Argo CD apps before `terraform destroy` | ADR-0012 |
 | Repo structure | Monorepo: app/ + deploy/ | ADR-0002 |
-| Branching | GitHub Flow; main protected via ruleset; second GitHub account as PR reviewer | ADR-0003 |
+| Branching | GitHub Flow; main protected via ruleset; one approving review required; repo owner approves (no second account) | ADR-0003 |
 | Container | python:3.12-slim, non-root user, pinned deps, explicit EXPOSE | ADR-0013 |
-| Auth (OIDC) | Two scoped IAM roles: CI (ECR read, on pull_request) + CD (ECR write + EKS, on main push) | ADR-0014 |
+| Auth (OIDC) | Two scoped IAM roles: CI (read-only, `terraform plan`, on pull_request) + CD (ECR write + EKS, on main push) | ADR-0014 |
 | IaC | Terraform; S3 backend with use_lockfile (≥ 1.10); bootstrap/ once + cluster/ each session | ADR-0011 |
 | GitOps engine | Argo CD via Terraform helm_release; restored by terraform apply | ADR-0008 |
 | Config | Kustomize overlays; dev auto-syncs; production auto-promotes after e2e gate | ADR-0009 |
