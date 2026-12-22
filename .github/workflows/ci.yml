@@ -157,6 +157,58 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
+  # Read-only plan of infra/bootstrap. Its state is in S3 (bootstrap/terraform.tfstate),
+  # so CI can read it. -refresh=false: no live AWS reads, so the CI role needs only
+  # read access to that state object.
+  terraform-plan-bootstrap:
+    name: Terraform plan (infra/bootstrap, read-only)
+    runs-on: ubuntu-latest
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.actor != 'dependabot[bot]'
+    permissions:
+      id-token: write
+      contents: read
+    defaults:
+      run:
+        working-directory: infra/bootstrap
+    env:
+      TF_VAR_github_org: ${{ github.repository_owner }}
+      TF_VAR_github_repo: ${{ github.event.repository.name }}
+
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.10.5"
+
+      - name: Configure AWS credentials (OIDC — CI role, read-only)
+        uses: aws-actions/configure-aws-credentials@v6.3.0
+        with:
+          role-to-assume: ${{ secrets.CI_ROLE_ARN }}
+          aws-region: us-east-1
+          audience: sts.amazonaws.com
+
+      - run: terraform init -input=false
+      - run: terraform validate
+
+      - name: Plan
+        run: |
+          set -o pipefail
+          terraform plan -input=false -lock=false -refresh=false -no-color | tee plan.txt
+
+      - name: Publish plan to the job summary
+        if: always()
+        run: |
+          {
+            echo "## Terraform plan (infra/bootstrap)"
+            echo '```'
+            tail -c 60000 plan.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
   build-push:
     name: Build and push to ECR (main only)
     runs-on: ubuntu-latest
