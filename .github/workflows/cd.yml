@@ -73,7 +73,7 @@ jobs:
       # Runs before the overlay commit, so an unsigned or foreign image is never
       # written into deploy/. ci.yml signs with keyless cosign (build-push job).
       - name: Configure AWS credentials for verification (OIDC — CD role)
-        uses: aws-actions/configure-aws-credentials@v6.3.0
+        uses: aws-actions/configure-aws-credentials@v6.3.3
         with:
           role-to-assume: ${{ secrets.CD_ROLE_ARN }}
           aws-region: us-east-1
@@ -115,7 +115,7 @@ jobs:
           fi
 
       - name: Configure AWS credentials (OIDC — CD role)
-        uses: aws-actions/configure-aws-credentials@v6.3.2
+        uses: aws-actions/configure-aws-credentials@v6.3.3
         with:
           role-to-assume: ${{ secrets.CD_ROLE_ARN }}
           aws-region: us-east-1
@@ -210,7 +210,7 @@ jobs:
       # Verify again: production can be started by hand with any tag, so it must
       # not rely on deploy-dev having checked it.
       - name: Configure AWS credentials for verification (OIDC — CD role)
-        uses: aws-actions/configure-aws-credentials@v6.3.0
+        uses: aws-actions/configure-aws-credentials@v6.3.3
         with:
           role-to-assume: ${{ secrets.CD_ROLE_ARN }}
           aws-region: us-east-1
@@ -255,7 +255,7 @@ jobs:
           fi
 
       - name: Configure AWS credentials (OIDC — CD role)
-        uses: aws-actions/configure-aws-credentials@v6.3.0
+        uses: aws-actions/configure-aws-credentials@v6.3.3
         with:
           role-to-assume: ${{ secrets.CD_ROLE_ARN }}
           aws-region: us-east-1
