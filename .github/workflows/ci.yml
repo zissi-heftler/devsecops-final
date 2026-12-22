@@ -99,8 +99,13 @@ jobs:
   terraform-plan:
     name: Terraform plan (infra/cluster, read-only)
     runs-on: ubuntu-latest
-    # Fork PRs get no OIDC token and no secrets, so skip them instead of failing.
-    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    # Fork PRs get no OIDC token and no secrets, and Dependabot PRs get no
+    # repository secrets (its own secrets store is separate). Skip both instead
+    # of failing. Dependabot PRs are still covered by the other gates.
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.actor != 'dependabot[bot]'
     permissions:
       id-token: write
       contents: read
@@ -133,11 +138,14 @@ jobs:
       - run: terraform validate
 
       # -lock=false: plan only reads state, and the CI role has no write access
-      # to the state bucket. set -o pipefail keeps plan's exit code, not tee's.
+      # to the state bucket. -refresh=false: the plan compares code with state
+      # without reading live AWS or Kubernetes objects. The CI role cannot read
+      # Helm release secrets in the argocd namespace, and drift is still caught
+      # at apply time. set -o pipefail keeps plan's exit code, not tee's.
       - name: Plan
         run: |
           set -o pipefail
-          terraform plan -input=false -lock=false -no-color | tee plan.txt
+          terraform plan -input=false -lock=false -refresh=false -no-color | tee plan.txt
 
       - name: Publish plan to the job summary
         if: always()
