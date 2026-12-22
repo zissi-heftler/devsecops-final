@@ -143,6 +143,8 @@ data "aws_iam_policy_document" "ci_policy" {
     resources = [
       "arn:aws:eks:${var.aws_region}:*:cluster/${var.project}",
       "arn:aws:eks:${var.aws_region}:*:nodegroup/${var.project}/*/*",
+      # Access entries are a separate ARN type; DescribeAccessEntry needs it.
+      "arn:aws:eks:${var.aws_region}:*:access-entry/${var.project}/*",
     ]
   }
 
