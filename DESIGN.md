@@ -55,7 +55,7 @@ _2026-11-06 · Zissi Heftler_
 
 **Status:** Accepted  
 **Context:** Gates that fire too often get bypassed; gates that never fire are invisible.  
-**Decision:** Block merges on: secrets detected anywhere in the diff, critical CVEs in the container image, **high-severity** Bandit findings (`bandit -lll -i`, HIGH only), and any known CVE in `app/requirements.txt` or `app/requirements-dev.txt` (pip-audit, which cannot filter by severity). Report medium/high CVEs and medium Bandit findings as PR annotations. Suppress informational findings.  
+**Decision:** Block merges on: secrets detected anywhere in the diff, critical CVEs in the container image, **high-severity** Bandit findings (`bandit -lll -i`, HIGH only), and any known CVE in `app/requirements.txt` or `app/requirements-dev.txt` (pip-audit, which cannot filter by severity). Medium and informational findings are not reported as PR annotations: there is no annotation step, and the blocking gates cover what matters. Revisit if findings start to appear that the gates miss.  
 **Consequences:** Pipeline stays meaningful. Bandit HIGH catches the string-concatenation SQL pattern used in the demo branch. Demo story: plant a secret or add a vulnerable dep, show block, fix it, show pass.
 
 ---
@@ -274,7 +274,7 @@ repo/
 | IaC | Terraform; S3 backend with use_lockfile (≥ 1.10); bootstrap/ once + cluster/ each session | ADR-0011 |
 | GitOps engine | Argo CD via Terraform helm_release; restored by terraform apply | ADR-0008 |
 | Config | Kustomize overlays; dev auto-syncs; production auto-promotes after e2e gate | ADR-0009 |
-| Security gates | Block on critical CVEs and high-severity Bandit findings; annotate medium | ADR-0004 |
+| Security gates | Block on critical container CVEs, any known dependency CVE, and high-severity Bandit findings; no PR annotations | ADR-0004 |
 | Security tools | Bandit (HIGH, `-lll`) + pip-audit (any known CVE, app + dev requirements) + Gitleaks + Trivy (ci.yml, pre-merge) + Checkov + secret scanning + Dependabot | ADR-0010 |
 | Image tag update | GitHub App on ruleset bypass list; paths-ignore: deploy/** on ci.yml prevents loop | ADR-0007 |
 | Monitoring | kubectl top + AWS Budgets alert (week 1, never cut) + Argo CD UI | ADR-0005 |
