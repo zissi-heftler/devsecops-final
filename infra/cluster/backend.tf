@@ -7,7 +7,7 @@
 
 terraform {
   backend "s3" {
-    bucket       = "devsecops-final-tf-state"   # from bootstrap output
+    bucket       = "devsecops-final-tf-state" # from bootstrap output
     key          = "cluster/terraform.tfstate"
     region       = "us-east-1"
     use_lockfile = true

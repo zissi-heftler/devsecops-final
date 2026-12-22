@@ -7,3 +7,6 @@ node_instance_type = "t3.medium"
 
 # Get this from: cd infra/bootstrap && terraform output cd_role_arn
 cd_role_arn = "arn:aws:iam::123456789012:role/devsecops-final-cd"
+
+# Get this from: cd infra/bootstrap && terraform output ci_role_arn
+ci_role_arn = "arn:aws:iam::123456789012:role/devsecops-final-ci"
