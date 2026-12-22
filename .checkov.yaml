@@ -13,6 +13,10 @@ skip-check:
   - CKV2_AWS_61     # Lifecycle config: state bucket managed manually
   - CKV2_AWS_62     # Event notifications: not needed for a Terraform state bucket
 
+  # CI plan role (infra/bootstrap/, ci_policy)
+  - CKV_AWS_356    # "*" resource: ec2:Describe* only. AWS does not support resource-level
+                   # scoping for Describe calls. The role is read-only (ADR-0014).
+
   # EKS cluster (infra/cluster/)
   - CKV_AWS_58      # EKS secrets encryption: KMS overkill for a learning project
   - CKV_AWS_37      # EKS control-plane logging: not needed for a single-session cluster
