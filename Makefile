@@ -11,6 +11,7 @@ bootstrap:
 
 up:
 	cd infra/cluster && terraform init && terraform apply
+	$(MAKE) kubeconfig
 
 # ADR-0012: two-step teardown — delete Argo CD apps first to avoid finalizer
 # hangs, then destroy the cluster.  Skipping step 1 causes terraform destroy
