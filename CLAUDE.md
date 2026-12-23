@@ -4,6 +4,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 A small FastAPI + SQLite service (`app/main.py`) whose real subject is the pipeline around it: GitHub Actions security gates → ECR → Argo CD on EKS. `DESIGN.md` holds the architecture decisions (ADR-0001 to ADR-0014); code comments cite them by number. Where `DESIGN.md` or `README.md` disagree with the workflows, the workflows are what actually runs.
 
+## Current work
+
+Adding Prometheus and Grafana, step by step. `MONITORING_PLAN.md` has the steps, decisions and status. When the user names a step, read that file first, follow its decisions, and update its status table in the step's PR.
+
 ## Commands
 
 Python 3.12 is what CI and the image use. Run pytest from `app/`.
