@@ -40,10 +40,10 @@ Don't replace `make down` with a bare `terraform destroy`: the Argo CD Applicati
 
 ## How a change reaches production
 
-1. A PR runs `ci.yml`: pytest, Bandit, pip-audit, Gitleaks, Trivy, Checkov.
+1. A PR runs `ci.yml`: pytest, Bandit, pip-audit, Gitleaks, Trivy, Checkov, and read-only `terraform plan` for `infra/cluster` and `infra/bootstrap` (skipped for fork and Dependabot PRs). The main ruleset requires the eight blocking checks to pass before merge, so renaming a job means updating the ruleset too.
 2. On push to main, the same gates run, then `build-push` pushes `sha-<7-char sha>` to ECR, with an SBOM and a keyless cosign signature.
-3. `cd.yml` triggers when CI succeeds on main. It never builds. `deploy-dev` commits the new tag to `deploy/overlays/dev/`, waits for Argo CD to sync that exact commit, then runs the e2e tests through a port-forward.
-4. If that passes, `deploy-prod` commits the tag to `deploy/overlays/production/`.
+3. `cd.yml` triggers when CI succeeds on main. It never builds. `deploy-dev` verifies the image's cosign signature (identity: `ci.yml` on main), commits the new tag to `deploy/overlays/dev/`, waits for Argo CD to report `Synced` at a revision that pins that tag or contains that commit, runs the rollout check, then runs the e2e tests through a port-forward.
+4. If that passes, `deploy-prod` verifies the signature again, commits the tag to `deploy/overlays/production/`, waits for Argo CD and the rollout the same way. Production can also be started by hand with `gh workflow run cd.yml -f tag=sha-<sha>`.
 
 Consequences that aren't obvious from any one file:
 
@@ -55,15 +55,15 @@ Consequences that aren't obvious from any one file:
 
 ## OIDC trust
 
-The IAM roles in `infra/bootstrap/main.tf` match on the GitHub token's `sub` claim. The CD role trusts `...:ref:refs/heads/main` (for `build-push`) and `...:environment:dev` (for `deploy-dev`). Adding or renaming `environment:` on a job that uses AWS changes its `sub`, so the trust policy must change with it. An environment `sub` carries no branch, so the `dev` environment must be restricted to `main` in GitHub settings. Trust policy changes need `make bootstrap` to take effect.
+The IAM roles in `infra/bootstrap/main.tf` match on the GitHub token's `sub` claim. The CD role trusts `...:ref:refs/heads/main` (for `build-push`), `...:environment:dev` (for `deploy-dev`) and `...:environment:production` (for `deploy-prod`). The CI role trusts `...:pull_request` and is read-only: it runs the `terraform plan` jobs and has view-only EKS access. Adding or renaming `environment:` on a job that uses AWS changes its `sub`, so the trust policy must change with it. An environment `sub` carries no branch, so the `dev` and `production` environments must each be restricted to `main` in GitHub settings (both are, as of PR #64 and the `dev` change). Trust policy changes need `make bootstrap` to take effect.
 
 ## Terraform
 
-`infra/bootstrap/` uses local state and holds what must survive teardown; `infra/cluster/` uses the S3 backend and is disposable, including Argo CD and its two Applications. Each needs a git-ignored `terraform.tfvars` (copy the `.example`). The cluster's `cd_role_arn` comes from the bootstrap outputs.
+Both modules use the S3 state bucket: `infra/bootstrap/` at `bootstrap/terraform.tfstate` (it holds what must survive teardown: state bucket, ECR, OIDC provider, CI and CD roles), and `infra/cluster/` at `cluster/terraform.tfstate`. The cluster is disposable, including Argo CD and its two Applications. The cluster needs a git-ignored `terraform.tfvars` (copy the `.example`) with `cd_role_arn` and `ci_role_arn` from the bootstrap outputs. `make bootstrap` prompts for `github_org` and `github_repo` unless they are in a tfvars file. Lock files are committed, so provider versions are pinned.
 
 ## Constraints
 
-- Gates are stricter than their job names: `bandit -lll -i` fails on HIGH severity only, and `pip-audit` fails on any known vulnerability in either requirements file. Only Trivy is limited to fixable CRITICALs.
+- Gates as configured: `bandit -lll -i` fails on HIGH severity only; `pip-audit` fails on any known vulnerability in either requirements file; Trivy fails on fixable CRITICAL vulnerabilities only; Gitleaks fails on any secret.
 - Checkov exceptions go in `.checkov.yaml` with a reason beside each.
 - The pod has a read-only root filesystem; `/data` (an `emptyDir`, where `DB_PATH` points) is the only writable path, and its data is lost when the pod is replaced.
 - `main.py` reads `DB_PATH` and creates the table at import time, so `app/conftest.py` must set the variable before anything imports `main`.
