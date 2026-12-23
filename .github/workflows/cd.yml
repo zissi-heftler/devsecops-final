@@ -49,6 +49,7 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           ref: main
+          fetch-depth: 0
           token: ${{ steps.app-token.outputs.token }}
 
       # workflow_dispatch: use the explicit input tag if provided, otherwise
@@ -128,23 +129,38 @@ jobs:
       # pushed — not just any Synced state (which could be the previous commit).
       # 30 × 10 s = 5 min; covers Argo CD's default 3-minute polling interval.
       - name: Wait for Argo CD to sync the new commit
+        env:
+          TAG: ${{ steps.tag.outputs.TAG }}
         run: |
+          # Check what Argo CD deployed, not which commit it reached. Argo CD syncs
+          # to the newest commit on main, so an exact-SHA match fails whenever another
+          # commit lands during the wait. Pass when Argo CD reports Synced AND the
+          # overlay at Argo's revision pins our TAG, or Argo's revision contains our
+          # commit (a newer commit on main superseded it). 60 x 10 s = 10 min.
           PUSH_SHA=$(git rev-parse HEAD)
-          echo "Waiting for Argo CD to sync to ${PUSH_SHA}"
+          echo "Waiting for Argo CD to sync ${PUSH_SHA} (or a newer commit that contains it)"
           for i in $(seq 1 60); do
+            git fetch -q origin main
             SYNCED_SHA=$(kubectl get application/items-api-dev -n argocd \
               -o jsonpath='{.status.sync.revision}' 2>/dev/null || echo "")
             STATUS=$(kubectl get application/items-api-dev -n argocd \
               -o jsonpath='{.status.sync.status}' 2>/dev/null || echo "")
-            if [ "$SYNCED_SHA" = "$PUSH_SHA" ] && [ "$STATUS" = "Synced" ]; then
-              echo "Synced."
+            SYNCED_TAG=""
+            if [ -n "$SYNCED_SHA" ]; then
+              SYNCED_TAG=$(git show "${SYNCED_SHA}:deploy/overlays/dev/kustomization.yaml" 2>/dev/null | awk '/newTag/{print $2}')
+            fi
+            # Also accept a newer commit on main: if Argo CD is Synced at a commit that
+            # contains ours, it has already applied this overlay (or a newer one).
+            if [ "$STATUS" = "Synced" ] && { [ "$SYNCED_TAG" = "$TAG" ] || \
+                 { [ -n "$SYNCED_SHA" ] && git merge-base --is-ancestor "$PUSH_SHA" "$SYNCED_SHA" 2>/dev/null; }; }; then
+              echo "Synced at ${SYNCED_SHA} with ${TAG}."
               break
             fi
             if [ "$i" -eq 60 ]; then
-              echo "Timed out (synced=${SYNCED_SHA:-none}, want=${PUSH_SHA})"
+              echo "Timed out (synced=${SYNCED_SHA:-none}, tag=${SYNCED_TAG:-none}, want=${TAG})"
               exit 1
             fi
-            echo "  attempt ${i}/60: revision=${SYNCED_SHA:-none} status=${STATUS:-unknown}"
+            echo "  attempt ${i}/60: revision=${SYNCED_SHA:-none} tag=${SYNCED_TAG:-none} status=${STATUS:-unknown}"
             sleep 10
           done
 
@@ -190,6 +206,7 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           ref: main
+          fetch-depth: 0
           token: ${{ steps.app-token.outputs.token }}
 
       - name: Set image tag
@@ -269,23 +286,38 @@ jobs:
       # a green run only means the overlay commit was pushed, not that it is live.
       # 60 x 10 s = 10 min; covers Argo CD polling plus slower syncs (a 5 min window timed out once).
       - name: Wait for Argo CD to sync production to the new commit
+        env:
+          TAG: ${{ steps.tag.outputs.TAG }}
         run: |
+          # Check what Argo CD deployed, not which commit it reached. Argo CD syncs
+          # to the newest commit on main, so an exact-SHA match fails whenever another
+          # commit lands during the wait. Pass when Argo CD reports Synced AND the
+          # overlay at Argo's revision pins our TAG, or Argo's revision contains our
+          # commit (a newer commit on main superseded it). 60 x 10 s = 10 min.
           PUSH_SHA=$(git rev-parse HEAD)
-          echo "Waiting for Argo CD to sync production to ${PUSH_SHA}"
+          echo "Waiting for Argo CD to sync ${PUSH_SHA} (or a newer commit that contains it)"
           for i in $(seq 1 60); do
+            git fetch -q origin main
             SYNCED_SHA=$(kubectl get application/items-api-production -n argocd \
               -o jsonpath='{.status.sync.revision}' 2>/dev/null || echo "")
             STATUS=$(kubectl get application/items-api-production -n argocd \
               -o jsonpath='{.status.sync.status}' 2>/dev/null || echo "")
-            if [ "$SYNCED_SHA" = "$PUSH_SHA" ] && [ "$STATUS" = "Synced" ]; then
-              echo "Synced."
+            SYNCED_TAG=""
+            if [ -n "$SYNCED_SHA" ]; then
+              SYNCED_TAG=$(git show "${SYNCED_SHA}:deploy/overlays/production/kustomization.yaml" 2>/dev/null | awk '/newTag/{print $2}')
+            fi
+            # Also accept a newer commit on main: if Argo CD is Synced at a commit that
+            # contains ours, it has already applied this overlay (or a newer one).
+            if [ "$STATUS" = "Synced" ] && { [ "$SYNCED_TAG" = "$TAG" ] || \
+                 { [ -n "$SYNCED_SHA" ] && git merge-base --is-ancestor "$PUSH_SHA" "$SYNCED_SHA" 2>/dev/null; }; }; then
+              echo "Synced at ${SYNCED_SHA} with ${TAG}."
               break
             fi
             if [ "$i" -eq 60 ]; then
-              echo "Timed out (synced=${SYNCED_SHA:-none}, want=${PUSH_SHA})"
+              echo "Timed out (synced=${SYNCED_SHA:-none}, tag=${SYNCED_TAG:-none}, want=${TAG})"
               exit 1
             fi
-            echo "  attempt ${i}/60: revision=${SYNCED_SHA:-none} status=${STATUS:-unknown}"
+            echo "  attempt ${i}/60: revision=${SYNCED_SHA:-none} tag=${SYNCED_TAG:-none} status=${STATUS:-unknown}"
             sleep 10
           done
 
