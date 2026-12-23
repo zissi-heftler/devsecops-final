@@ -51,7 +51,7 @@ _2026-11-06 · Zissi Heftler_
 
 ---
 
-### ADR-0004 — Security gate philosophy: block on critical + secrets only
+### ADR-0004 — Security gate philosophy: block on secrets, critical container CVEs, dependency CVEs and HIGH SAST
 
 **Status:** Accepted  
 **Context:** Gates that fire too often get bypassed; gates that never fire are invisible.  
