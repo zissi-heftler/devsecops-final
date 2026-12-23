@@ -41,12 +41,12 @@ jobs:
       # This ensures git push uses the App (which is on the ruleset bypass list).
       - name: Generate GitHub App token
         id: app-token
-        uses: actions/create-github-app-token@v3.5.0
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           app-id: ${{ secrets.GH_APP_ID }}
           private-key: ${{ secrets.GH_APP_PRIVATE_KEY }}
 
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
           fetch-depth: 0
@@ -74,17 +74,17 @@ jobs:
       # Runs before the overlay commit, so an unsigned or foreign image is never
       # written into deploy/. ci.yml signs with keyless cosign (build-push job).
       - name: Configure AWS credentials for verification (OIDC — CD role)
-        uses: aws-actions/configure-aws-credentials@v6.3.0
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
         with:
           role-to-assume: ${{ secrets.CD_ROLE_ARN }}
           aws-region: us-east-1
           audience: sts.amazonaws.com
 
       - name: Log in to ECR for verification
-        uses: aws-actions/amazon-ecr-login@v2.2.1
+        uses: aws-actions/amazon-ecr-login@4e2d8e39d7a39068ab482ed3757ebcfbe06f5e47 # v2.2.1
 
       - name: Install cosign
-        uses: sigstore/cosign-installer@v4.1.3
+        uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532 # v4.1.3
 
       - name: Verify image signature (ci.yml on main)
         env:
@@ -116,7 +116,7 @@ jobs:
           fi
 
       - name: Configure AWS credentials (OIDC — CD role)
-        uses: aws-actions/configure-aws-credentials@v6.3.2
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
         with:
           role-to-assume: ${{ secrets.CD_ROLE_ARN }}
           aws-region: us-east-1
@@ -169,7 +169,7 @@ jobs:
 
       # ADR-0009: e2e gate — only promote to production if smoke tests pass.
       - name: Set up Python for e2e tests
-        uses: actions/setup-python@v7.1.0
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
 
@@ -198,12 +198,12 @@ jobs:
     steps:
       - name: Generate GitHub App token
         id: app-token
-        uses: actions/create-github-app-token@v3.5.0
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           app-id: ${{ secrets.GH_APP_ID }}
           private-key: ${{ secrets.GH_APP_PRIVATE_KEY }}
 
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
           fetch-depth: 0
@@ -227,17 +227,17 @@ jobs:
       # Verify again: production can be started by hand with any tag, so it must
       # not rely on deploy-dev having checked it.
       - name: Configure AWS credentials for verification (OIDC — CD role)
-        uses: aws-actions/configure-aws-credentials@v6.3.0
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
         with:
           role-to-assume: ${{ secrets.CD_ROLE_ARN }}
           aws-region: us-east-1
           audience: sts.amazonaws.com
 
       - name: Log in to ECR for verification
-        uses: aws-actions/amazon-ecr-login@v2.2.1
+        uses: aws-actions/amazon-ecr-login@4e2d8e39d7a39068ab482ed3757ebcfbe06f5e47 # v2.2.1
 
       - name: Install cosign
-        uses: sigstore/cosign-installer@v4.1.3
+        uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532 # v4.1.3
 
       - name: Verify image signature (ci.yml on main)
         env:
@@ -272,7 +272,7 @@ jobs:
           fi
 
       - name: Configure AWS credentials (OIDC — CD role)
-        uses: aws-actions/configure-aws-credentials@v6.3.0
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
         with:
           role-to-assume: ${{ secrets.CD_ROLE_ARN }}
           aws-region: us-east-1
