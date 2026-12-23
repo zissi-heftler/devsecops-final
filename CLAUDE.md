@@ -43,7 +43,7 @@ Don't replace `make down` with a bare `terraform destroy`: the Argo CD Applicati
 1. A PR runs `ci.yml`: pytest, Bandit, pip-audit, Gitleaks, Trivy, Checkov, and read-only `terraform plan` for `infra/cluster` and `infra/bootstrap` (skipped for fork and Dependabot PRs). The main ruleset requires the eight blocking checks to pass before merge, so renaming a job means updating the ruleset too.
 2. On push to main, the same gates run, then `build-push` pushes `sha-<7-char sha>` to ECR, with an SBOM and a keyless cosign signature.
 3. `cd.yml` triggers when CI succeeds on main. It never builds. `deploy-dev` verifies the image's cosign signature (identity: `ci.yml` on main), commits the new tag to `deploy/overlays/dev/`, waits for Argo CD to report `Synced` at a revision that pins that tag or contains that commit, runs the rollout check, then runs the e2e tests through a port-forward.
-4. If that passes, `deploy-prod` verifies the signature again, commits the tag to `deploy/overlays/production/`, waits for Argo CD and the rollout the same way. Production can also be started by hand with `gh workflow run cd.yml -f tag=sha-<sha>`.
+4. If that passes, `deploy-prod` verifies the signature again, commits the tag to `deploy/overlays/production/`, waits for Argo CD and the rollout the same way, then runs read-only smoke tests (`app/tests/test_e2e_readonly.py`, GET only) against the production service. Production can also be started by hand with `gh workflow run cd.yml -f tag=sha-<sha>`.
 
 Consequences that aren't obvious from any one file:
 
