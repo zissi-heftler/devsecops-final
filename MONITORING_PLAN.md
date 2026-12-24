@@ -11,11 +11,11 @@ step should be understood and explained, not only completed.
 |---|---|---|---|
 | 1 | Move the node to t3.large | `feat/node-t3-large` | Done (#87) |
 | 2 | Add metrics to the app | `feat/app-metrics` | Done (#86) |
-| 3 | Install Prometheus and Grafana | `feat/monitoring-stack` | In progress |
-| 4 | Connect the app and Argo CD | `feat/monitoring-scrape` | In progress |
-| 5 | Build the dashboards | `feat/grafana-dashboards` | In progress |
-| 6 | Enforce the NetworkPolicy | `feat/enforce-networkpolicy` | In progress |
-| 7 | Finish the docs | `docs/monitoring` | Not started |
+| 3 | Install Prometheus and Grafana | `feat/monitoring-stack` | Done (#88) |
+| 4 | Connect the app and Argo CD | `feat/monitoring-scrape` | Done (#89) |
+| 5 | Build the dashboards | `feat/grafana-dashboards` | Done (#90) |
+| 6 | Enforce the NetworkPolicy | `feat/enforce-networkpolicy` | Done (#91) |
+| 7 | Finish the docs | `docs/monitoring` | Done |
 
 One PR per step. Update this table in the same PR: `Not started`, `In progress`, `Done (#PR)`.
 Steps 1 and 2 are independent. Steps 3 to 5 go in order, and step 3 needs step 1 applied.

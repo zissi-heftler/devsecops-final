@@ -2,11 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-A small FastAPI + SQLite service (`app/main.py`) whose real subject is the pipeline around it: GitHub Actions security gates → ECR → Argo CD on EKS. `DESIGN.md` holds the architecture decisions (ADR-0001 to ADR-0014); code comments cite them by number. Where `DESIGN.md` or `README.md` disagree with the workflows, the workflows are what actually runs.
-
-## Current work
-
-Adding Prometheus and Grafana, step by step. `MONITORING_PLAN.md` has the steps, decisions and status. When the user names a step, read that file first, follow its decisions, and update its status table in the step's PR.
+A small FastAPI + SQLite service (`app/main.py`) whose real subject is the pipeline around it: GitHub Actions security gates → ECR → Argo CD on EKS. `DESIGN.md` holds the architecture decisions (ADR-0001 to ADR-0015); code comments cite them by number. Where `DESIGN.md` or `README.md` disagree with the workflows, the workflows are what actually runs.
 
 ## Commands
 
@@ -37,6 +33,8 @@ Cluster lifecycle (real AWS cost; the cluster is destroyed after every session):
 make bootstrap   # once per AWS account: state bucket, ECR, IAM OIDC roles
 make up          # EKS + Argo CD, 10–15 min
 make kubeconfig
+make grafana     # port-forward to Grafana; also: make prometheus, make argocd
+make load        # traffic for the dashboards
 make down        # deletes Argo CD apps first, then terraform destroy
 ```
 
@@ -57,13 +55,22 @@ Consequences that aren't obvious from any one file:
 - **CD fails whenever the cluster is down**, after it has already committed the dev tag. The dev overlay being ahead of production is therefore normal. After `make up`, redeploy with `gh workflow run cd.yml -f tag=sha-<sha>`.
 - **ECR tags are immutable**, and only the last 10 images are kept (signatures count), so old tags may be gone.
 
+## Monitoring
+
+`infra/cluster/monitoring.tf` creates three Argo CD Applications: `monitoring-crds`, `monitoring-stack` (chart values in `deploy/monitoring/values.yaml`) and `monitoring-config` (ServiceMonitors and dashboards in `deploy/monitoring/`). See ADR-0015; `MONITORING_PLAN.md` records how it was built.
+
+- They read `main`. To test a branch before merge, push it, then run `TF_VAR_monitoring_revision=<branch> make up`.
+- `deploy/monitoring/` changes skip CI on push to main, like the rest of `deploy/**`, and Argo CD applies them directly. The PR's `monitoring` job (`scripts/validate-monitoring.sh`) validates them but is not a required check.
+- Chart versions and the VPC CNI add-on version are updated by hand: Dependabot does not see them.
+- The NetworkPolicy is enforced: only pods in the app's namespace and in `monitoring` reach port 8000.
+
 ## OIDC trust
 
 The IAM roles in `infra/bootstrap/main.tf` match on the GitHub token's `sub` claim. The CD role trusts `...:ref:refs/heads/main` (for `build-push`), `...:environment:dev` (for `deploy-dev`) and `...:environment:production` (for `deploy-prod`). The CI role trusts `...:pull_request` and is read-only: it runs the `terraform plan` jobs and has view-only EKS access. Adding or renaming `environment:` on a job that uses AWS changes its `sub`, so the trust policy must change with it. An environment `sub` carries no branch, so the `dev` and `production` environments must each be restricted to `main` in GitHub settings (both are, as of PR #64 and the `dev` change). Trust policy changes need `make bootstrap` to take effect.
 
 ## Terraform
 
-Both modules use the S3 state bucket: `infra/bootstrap/` at `bootstrap/terraform.tfstate` (it holds what must survive teardown: state bucket, ECR, OIDC provider, CI and CD roles), and `infra/cluster/` at `cluster/terraform.tfstate`. The cluster is disposable, including Argo CD and its two Applications. The cluster needs a git-ignored `terraform.tfvars` (copy the `.example`) with `cd_role_arn` and `ci_role_arn` from the bootstrap outputs. `make bootstrap` prompts for `github_org` and `github_repo` unless they are in a tfvars file. Lock files are committed, so provider versions are pinned.
+Both modules use the S3 state bucket: `infra/bootstrap/` at `bootstrap/terraform.tfstate` (it holds what must survive teardown: state bucket, ECR, OIDC provider, CI and CD roles), and `infra/cluster/` at `cluster/terraform.tfstate`. The cluster is disposable, including Argo CD and its five Applications (two for the app, three for monitoring). The cluster needs a git-ignored `terraform.tfvars` (copy the `.example`) with `cd_role_arn` and `ci_role_arn` from the bootstrap outputs. `make bootstrap` prompts for `github_org` and `github_repo` unless they are in a tfvars file. Lock files are committed, so provider versions are pinned.
 
 ## Constraints
 
