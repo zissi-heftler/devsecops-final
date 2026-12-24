@@ -26,3 +26,9 @@ variable "ci_role_arn" {
   type        = string
   default     = null
 }
+
+variable "monitoring_revision" {
+  description = "Git revision the monitoring Applications read. Set to a branch to test before merge."
+  type        = string
+  default     = "HEAD"
+}

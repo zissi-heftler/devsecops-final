@@ -11,7 +11,7 @@ step should be understood and explained, not only completed.
 |---|---|---|---|
 | 1 | Move the node to t3.large | `feat/node-t3-large` | Done (#87) |
 | 2 | Add metrics to the app | `feat/app-metrics` | Done (#86) |
-| 3 | Install Prometheus and Grafana | `feat/monitoring-stack` | Not started |
+| 3 | Install Prometheus and Grafana | `feat/monitoring-stack` | In progress |
 | 4 | Connect the app and Argo CD | `feat/monitoring-scrape` | Not started |
 | 5 | Build the dashboards | `feat/grafana-dashboards` | Not started |
 | 6 | Enforce the NetworkPolicy | `feat/enforce-networkpolicy` | Not started |
@@ -134,6 +134,7 @@ health probes and the CD port-forward tests still work.
 
 - **Testing before merge:** Argo CD reads `main`. Temporarily point the monitoring Applications at
   the branch (`targetRevision`), and switch them back afterwards.
+  Push the branch, then run `TF_VAR_monitoring_revision=<branch> make up`.
 - **`/metrics` has no login.** Accepted: the app is not public, and step 6 limits access.
 - **Cost:** run `make down` after every session.
 
