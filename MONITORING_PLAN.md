@@ -15,7 +15,7 @@ step should be understood and explained, not only completed.
 | 4 | Connect the app and Argo CD | `feat/monitoring-scrape` | Done (#89) |
 | 5 | Build the dashboards | `feat/grafana-dashboards` | Done (#90) |
 | 6 | Enforce the NetworkPolicy | `feat/enforce-networkpolicy` | Done (#91) |
-| 7 | Finish the docs | `docs/monitoring` | Done |
+| 7 | Finish the docs | `docs/monitoring` | Done (#92) |
 
 One PR per step. Update this table in the same PR: `Not started`, `In progress`, `Done (#PR)`.
 Steps 1 and 2 are independent. Steps 3 to 5 go in order, and step 3 needs step 1 applied.
