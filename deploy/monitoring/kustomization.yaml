@@ -9,3 +9,19 @@ namespace: monitoring
 resources:
   - servicemonitor-items-api.yaml
   - servicemonitor-argocd.yaml
+
+# Grafana's sidecar loads every ConfigMap labelled grafana_dashboard. The names
+# are fixed (no hash suffix): the sidecar finds them by label, and picks up a
+# change by itself.
+configMapGenerator:
+  - name: dashboard-items-api
+    files:
+      - dashboards/items-api.json
+  - name: dashboard-deployment
+    files:
+      - dashboards/deployment.json
+
+generatorOptions:
+  disableNameSuffixHash: true
+  labels:
+    grafana_dashboard: "1"

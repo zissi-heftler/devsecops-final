@@ -1,4 +1,4 @@
-.PHONY: dev test bootstrap up down kubeconfig argocd grafana-secret grafana prometheus
+.PHONY: dev test bootstrap up down kubeconfig argocd grafana-secret grafana prometheus load
 
 dev:
 	cd app && pip install -r requirements-dev.txt && uvicorn main:app --reload --port 8000
@@ -53,3 +53,8 @@ grafana:
 prometheus:
 	@echo "Prometheus: http://localhost:9090"
 	kubectl port-forward svc/monitoring-stack-kube-prom-prometheus -n monitoring 9090:9090
+
+# Traffic for the dashboards. NS=production sends reads only. Ctrl+C stops it.
+NS ?= dev
+load:
+	scripts/load.sh $(NS)
