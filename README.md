@@ -7,7 +7,7 @@ DevSecOps final project — Python FastAPI service deployed on AWS EKS via GitOp
 - **App**: FastAPI + SQLite (`/health`, `/items` CRUD incl. DELETE, non-root container)
 - **CI**: GitHub Actions — pytest (80% cov), Bandit HIGH, pip-audit (app + dev requirements), Gitleaks, Trivy, Checkov, read-only Terraform plan on PRs; image pushed to ECR and signed with cosign on main
 - **CD**: GitHub Actions — deploy-dev → e2e smoke tests → deploy-prod; each deploy verifies the cosign signature and waits for Argo CD to sync
-- **IaC**: Terraform — S3 remote state, ECR, IAM OIDC, EKS (t3.medium), Argo CD via Helm
+- **IaC**: Terraform — S3 remote state, ECR, IAM OIDC, EKS (t3.large), Argo CD via Helm
 - **GitOps**: Argo CD + Kustomize overlays (dev / production)
 - **Auth**: GitHub OIDC → two scoped IAM roles (CI read-only, used for `terraform plan`; CD ECR push + EKS)
 

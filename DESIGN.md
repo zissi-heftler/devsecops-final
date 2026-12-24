@@ -28,8 +28,8 @@ _2026-11-06 · Zissi Heftler_
 
 **Status:** Accepted  
 **Context:** Kubernetes is a course nice-to-have; options include EKS (managed, industry-standard), k3s (lighter, cheaper), or GKE.  
-**Decision:** AWS EKS via Terraform. One **t3.medium** node — t3.small cannot schedule Argo CD, the app, and the Kustomize controller simultaneously without hitting the pod scheduling limit. Cluster destroyed after every session to control cost.  
-**Consequences:** ~$73/month control-plane cost + ~$33/month for t3.medium when running; mitigated by strict destroy habit. Terraform is more complex (~200–300 lines). Industry signal is high.
+**Decision:** AWS EKS via Terraform. One **t3.large** node. t3.small cannot schedule Argo CD, the app, and the Kustomize controller simultaneously without hitting the pod scheduling limit. The node was a t3.medium until monitoring was added (ADR-0015). Cluster destroyed after every session to control cost.  
+**Consequences:** ~$73/month control-plane cost + ~$61/month for t3.large when running; mitigated by strict destroy habit. Terraform is more complex (~200–300 lines). Industry signal is high.
 
 ---
 
@@ -62,7 +62,7 @@ _2026-11-06 · Zissi Heftler_
 
 ### ADR-0005 — Cut kube-prometheus-stack
 
-**Status:** Accepted  
+**Status:** Superseded by ADR-0015  
 **Context:** kube-prometheus-stack installs ~40 resources, costs 4–6 hrs to wire correctly, and was a stretch goal.  
 **Decision:** No kube-prometheus-stack. Replace with: `kubectl top` for resource usage, an **AWS Budgets alert** (not a CloudWatch alarm) set up in week 1 before any AWS spend, and Argo CD sync status as the deployment health view. AWS Budgets requires no CloudWatch setup; it fires on actual or forecasted spend.  
 **Consequences:** Monitoring story is simpler but coherent. Saves 4–6 hours for higher-priority items. AWS Budgets alert is added to the never-cut list. Can revisit kube-prometheus-stack in week 7 if ahead of schedule.
@@ -150,6 +150,15 @@ _2026-11-06 · Zissi Heftler_
 
 ---
 
+### ADR-0015 — Monitoring with Prometheus and Grafana
+
+**Status:** Accepted. Supersedes ADR-0005. Being built in steps; see `MONITORING_PLAN.md`.  
+**Context:** Argo CD sync status and `kubectl top` do not show request rate, errors or latency. `/health` can stay green while `/items` returns 500, so Kubernetes sees no problem. A t3.medium allows 17 pods and 13 were running on 2026-12-23; the monitoring stack adds about 5.  
+**Decision:** Install `kube-prometheus-stack` (pinned version) through Argo CD Applications that Terraform creates, as for the app (ADR-0008). Move the node to **t3.large** (35 pods, twice the memory). No Alertmanager and no alert rules: dashboards are enough for this project. Metric storage is temporary (`emptyDir`). Access is by `kubectl port-forward` only (ADR-0012).  
+**Consequences:** About $0.04/hour more while the cluster is up. Metrics are lost when the cluster is destroyed. Chart versions are updated by hand, because Dependabot does not see them.
+
+---
+
 ## Glossary
 
 | Term | Definition |
@@ -207,7 +216,7 @@ _2026-11-06 · Zissi Heftler_
 ---
 
 **Optional items (revisit only in week 7 if ahead of schedule):**
-- kube-prometheus-stack (cut in ADR-0005; would add monitoring depth)
+- ~~kube-prometheus-stack~~ now planned: ADR-0015
 - Argo CD Slack notifications (~1 hr; makes sync events visible in a channel)
 - ~~Kubernetes NetworkPolicy resources~~ built: `deploy/base/networkpolicy.yaml`
 - ~~SBOM generation with Syft + cosign image signing~~ built: SBOM in ci.yml, cosign signing in ci.yml, verification in cd.yml
@@ -233,7 +242,7 @@ repo/
 │       └── production/  # image tag patch, namespace: production
 ├── infra/
 │   ├── bootstrap/       # S3 state (use_lockfile), ECR, IAM OIDC — run once
-│   └── cluster/         # EKS, t3.medium node group, Argo CD helm_release — each session
+│   └── cluster/         # EKS, t3.large node group, Argo CD helm_release — each session
 ├── .github/workflows/
 │   ├── ci.yml           # on push/PR: test + security gates + docker build + Trivy; build-push to ECR on main only (CD role)
 │   └── cd.yml           # on ci.yml success (main): deploy-dev → e2e tests → deploy-prod
@@ -265,7 +274,7 @@ repo/
 | Decision | What was chosen | ADR |
 |----------|----------------|-----|
 | App | FastAPI + SQLite, /health + /items; SQL injection demo on branch `demo/bandit-finding` only, never merged | ADR-0006 |
-| Kubernetes | EKS, t3.medium node, Terraform-managed, destroy-after-session | ADR-0001 |
+| Kubernetes | EKS, t3.large node, Terraform-managed, destroy-after-session | ADR-0001 |
 | Service exposure | ClusterIP; demo via `kubectl port-forward`; `make down` deletes Argo CD apps before `terraform destroy` | ADR-0012 |
 | Repo structure | Monorepo: app/ + deploy/ | ADR-0002 |
 | Branching | GitHub Flow; main protected via ruleset; one approving review required; repo owner approves (no second account) | ADR-0003 |
@@ -277,7 +286,7 @@ repo/
 | Security gates | Block on critical container CVEs, any known dependency CVE, and high-severity Bandit findings; no PR annotations | ADR-0004 |
 | Security tools | Bandit (HIGH, `-lll`) + pip-audit (any known CVE, app + dev requirements) + Gitleaks + Trivy (ci.yml, pre-merge) + Checkov + secret scanning + Dependabot | ADR-0010 |
 | Image tag update | GitHub App on ruleset bypass list; paths-ignore: deploy/** on ci.yml prevents loop | ADR-0007 |
-| Monitoring | kubectl top + AWS Budgets alert (week 1, never cut) + Argo CD UI | ADR-0005 |
+| Monitoring | Prometheus + Grafana (kube-prometheus-stack, no alerting) + AWS Budgets alert (week 1, never cut) | ADR-0015 |
 | Tests | pytest + FastAPI TestClient + pytest-cov; 80% minimum enforced in CI | — |
 | Image tag format | sha-$(git rev-parse --short HEAD) | — |
 | VPC | AWS default VPC | — |
