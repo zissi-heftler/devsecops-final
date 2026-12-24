@@ -14,7 +14,7 @@ step should be understood and explained, not only completed.
 | 3 | Install Prometheus and Grafana | `feat/monitoring-stack` | In progress |
 | 4 | Connect the app and Argo CD | `feat/monitoring-scrape` | In progress |
 | 5 | Build the dashboards | `feat/grafana-dashboards` | In progress |
-| 6 | Enforce the NetworkPolicy | `feat/enforce-networkpolicy` | Not started |
+| 6 | Enforce the NetworkPolicy | `feat/enforce-networkpolicy` | In progress |
 | 7 | Finish the docs | `docs/monitoring` | Not started |
 
 One PR per step. Update this table in the same PR: `Not started`, `In progress`, `Done (#PR)`.
