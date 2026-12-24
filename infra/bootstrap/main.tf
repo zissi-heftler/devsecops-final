@@ -151,6 +151,16 @@ data "aws_iam_policy_document" "ci_policy" {
     ]
   }
 
+  # Refresh the VPC CNI add-on. Add-ons are their own ARN type.
+  statement {
+    effect = "Allow"
+    actions = [
+      "eks:DescribeAddon",
+      "eks:ListTagsForResource",
+    ]
+    resources = ["arn:aws:eks:${var.aws_region}:*:addon/${var.project}/vpc-cni/*"]
+  }
+
   # Refresh the cluster and node IAM roles.
   statement {
     effect = "Allow"

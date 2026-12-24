@@ -66,6 +66,25 @@ resource "aws_iam_role_policy_attachment" "cluster_policy" {
   policy_arn = "arn:aws:iam::aws:policy/AmazonEKSClusterPolicy"
 }
 
+# ── VPC CNI add-on ────────────────────────────────────────────────────────────
+# ADR-0015: without this the cluster accepts NetworkPolicy objects and ignores
+# them. It takes over the VPC CNI that EKS installs by itself. The version is
+# pinned (EKS 1.35 default), so plan needs no permission to look it up. Update it
+# by hand: Dependabot does not see it.
+
+resource "aws_eks_addon" "vpc_cni" {
+  cluster_name  = aws_eks_cluster.main.name
+  addon_name    = "vpc-cni"
+  addon_version = "v1.23.3-eksbuild.2"
+
+  configuration_values = jsonencode({
+    enableNetworkPolicy = "true"
+  })
+
+  resolve_conflicts_on_create = "OVERWRITE"
+  resolve_conflicts_on_update = "OVERWRITE"
+}
+
 # ── EKS managed node group ────────────────────────────────────────────────────
 
 resource "aws_eks_node_group" "main" {

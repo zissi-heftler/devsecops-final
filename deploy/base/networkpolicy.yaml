@@ -10,11 +10,15 @@ spec:
     - Ingress
     - Egress
   ingress:
-    # Allow inbound traffic on port 8000 only from pods in the same namespace.
+    # Allow inbound traffic on port 8000 only from pods in the same namespace and
+    # in the monitoring namespace (Prometheus scrapes /metrics).
     # Kubelet health probes (readiness/liveness) originate from the node and
     # bypass NetworkPolicy, so no special rule is needed for them.
     - from:
         - podSelector: {}
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
       ports:
         - port: 8000
           protocol: TCP
