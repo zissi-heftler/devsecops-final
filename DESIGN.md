@@ -145,17 +145,17 @@ _2026-11-06 · Zissi Heftler_
 
 **Status:** Accepted  
 **Context:** An overly broad IAM trust policy can allow any GitHub repository — or any ref within the project repo — to assume the role. Minimal-privilege OIDC matters as much as no stored credentials.  
-**Decision:** Two IAM roles with separate least-privilege policies. CI role: read-only, trusted on `repo:<owner>/<repo>:pull_request`. It is used only by the `terraform-plan` job in `ci.yml`, which plans `infra/cluster` with `-lock=false`. Its policy covers reading the cluster's state object, plus describe and get calls for EKS, the cluster and node IAM roles, and EC2. It has view-only EKS access (`AmazonEKSViewPolicy`) through an access entry in `infra/cluster/`. Fork PRs are skipped because they get no OIDC token. CD role: ECR write + `eks:DescribeCluster` + `eks:AccessKubernetesApi`, trusted on `repo:<owner>/<repo>:ref:refs/heads/main` and `repo:<owner>/<repo>:environment:dev` (the `sub` GitHub issues to `deploy-dev`; the `dev` environment must be restricted to `main`). Both use `StringLike` on `token.actions.githubusercontent.com:sub`.  
-**Consequences:** A PR-time workflow cannot push images, and cannot change AWS state at all. A CD-time workflow cannot run on a PR. `infra/bootstrap` is not planned in CI until its state moves to S3. Any drift in the trust policy is flagged by Checkov. The two-role structure should be established in `infra/bootstrap/` from week 1.
+**Decision:** Two IAM roles with separate least-privilege policies. CI role: read-only, trusted on `repo:<owner>/<repo>:pull_request`. It is used only by the two `terraform plan` jobs in `ci.yml` (`infra/cluster` and `infra/bootstrap`), which run with `-lock=false`. Its policy covers reading both state objects, plus describe and get calls for EKS (including the VPC CNI add-on), the cluster and node IAM roles, and EC2. It has view-only EKS access (`AmazonEKSViewPolicy`) through an access entry in `infra/cluster/`. Fork PRs are skipped because they get no OIDC token. CD role: ECR write + `eks:DescribeCluster` + `eks:AccessKubernetesApi`, trusted on `repo:<owner>/<repo>:ref:refs/heads/main` and `repo:<owner>/<repo>:environment:dev` and `repo:<owner>/<repo>:environment:production` (the `sub` GitHub issues to `deploy-dev` and `deploy-prod`; both environments must be restricted to `main`). Both use `StringLike` on `token.actions.githubusercontent.com:sub`.  
+**Consequences:** A PR-time workflow cannot push images, and cannot change AWS state at all. A CD-time workflow cannot run on a PR. `infra/bootstrap` is planned in CI too, since its state is in S3. Any drift in the trust policy is flagged by Checkov. The two-role structure should be established in `infra/bootstrap/` from week 1.
 
 ---
 
 ### ADR-0015 — Monitoring with Prometheus and Grafana
 
-**Status:** Accepted. Supersedes ADR-0005. Being built in steps; see `MONITORING_PLAN.md`.  
+**Status:** Accepted. Supersedes ADR-0005. Built in steps; see `MONITORING_PLAN.md`.  
 **Context:** Argo CD sync status and `kubectl top` do not show request rate, errors or latency. `/health` can stay green while `/items` returns 500, so Kubernetes sees no problem. A t3.medium allows 17 pods and 13 were running on 2026-12-23; the monitoring stack adds about 5.  
-**Decision:** Install `kube-prometheus-stack` (pinned version) through Argo CD Applications that Terraform creates, as for the app (ADR-0008). Move the node to **t3.large** (35 pods, twice the memory). No Alertmanager and no alert rules: dashboards are enough for this project. Metric storage is temporary (`emptyDir`). Access is by `kubectl port-forward` only (ADR-0012).  
-**Consequences:** About $0.04/hour more while the cluster is up. Metrics are lost when the cluster is destroyed. Chart versions are updated by hand, because Dependabot does not see them.
+**Decision:** Install `kube-prometheus-stack` (pinned version) through Argo CD Applications that Terraform creates, as for the app (ADR-0008). Move the node to **t3.large** (35 pods, twice the memory). No Alertmanager and no alert rules: dashboards are enough for this project. Metric storage is temporary (`emptyDir`). Access is by `kubectl port-forward` only (ADR-0012). There are three Applications: the Prometheus Operator CRDs (server-side apply, because they are too large for a normal apply), the chart, and our own ServiceMonitors and dashboards from `deploy/monitoring/`. `make up` generates the Grafana password into a Kubernetes Secret, so it is in neither Git nor Terraform state. The NetworkPolicy is enforced through the VPC CNI add-on, and allows the `monitoring` namespace to reach the app.  
+**Consequences:** About $0.04/hour more while the cluster is up. Metrics are lost when the cluster is destroyed. Chart and add-on versions are updated by hand, because Dependabot does not see them. `make down` deletes the monitoring Applications before the CRDs they depend on.
 
 ---
 
@@ -237,6 +237,7 @@ repo/
 │   └── tests/           # pytest + TestClient
 ├── deploy/
 │   ├── base/            # Deployment, ClusterIP Service, NetworkPolicy
+│   ├── monitoring/      # chart values, ServiceMonitors, Grafana dashboards
 │   └── overlays/
 │       ├── dev/         # image tag patch, namespace: dev — updated by cd.yml after CI passes
 │       └── production/  # image tag patch, namespace: production
@@ -257,7 +258,7 @@ repo/
 
 **Push to main →** `ci.yml` completes all checks, then `build-push` job pushes image to ECR (OIDC, CD role, tagged `sha-$(git rev-parse HEAD)`). `cd.yml` triggers when `ci.yml` succeeds:
 1. `deploy-dev`: verifies the cosign signature, `kustomize edit set image` updates `deploy/overlays/dev/`, commits (GitHub App token, `[skip ci]`), Argo CD auto-syncs dev, `kubectl rollout status` confirms healthy, e2e smoke tests pass.
-2. `deploy-prod` (only if `deploy-dev` passes): verifies the signature, updates `deploy/overlays/production/`, waits for Argo CD to sync production, checks the rollout.
+2. `deploy-prod` (only if `deploy-dev` passes): verifies the signature, updates `deploy/overlays/production/`, waits for Argo CD to sync production, checks the rollout, runs read-only smoke tests.
 
 **Rollback →** `git revert` the image tag overlay commit. Push. Argo CD syncs the previous tag automatically for the affected environment.
 

@@ -1,6 +1,5 @@
 # ── S3 remote-state bucket ────────────────────────────────────────────────────
-# Bootstrap itself uses local state (classic chicken-and-egg).
-# infra/cluster/ points its backend here.
+# Holds the state of both modules: this one and infra/cluster/.
 
 resource "aws_s3_bucket" "tf_state" {
   bucket = "${var.project}-tf-state"
@@ -194,7 +193,7 @@ resource "aws_iam_role_policy" "ci" {
   policy = data.aws_iam_policy_document.ci_policy.json
 }
 
-# ── CD IAM role (ECR write + EKS; trusted on main + dev environment) ────────────────
+# ── CD IAM role (ECR write + EKS; trusted on main, dev and production) ────────────────
 # ADR-0014: ECR push + eks:DescribeCluster + eks:AccessKubernetesApi.
 
 data "aws_iam_policy_document" "cd_assume" {

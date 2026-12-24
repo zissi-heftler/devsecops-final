@@ -9,6 +9,7 @@ DevSecOps final project — Python FastAPI service deployed on AWS EKS via GitOp
 - **CD**: GitHub Actions — deploy-dev → e2e smoke tests → deploy-prod; each deploy verifies the cosign signature and waits for Argo CD to sync
 - **IaC**: Terraform — S3 remote state, ECR, IAM OIDC, EKS (t3.large), Argo CD via Helm
 - **GitOps**: Argo CD + Kustomize overlays (dev / production)
+- **Monitoring**: Prometheus + Grafana (`kube-prometheus-stack`), installed by Argo CD; dashboards in Git, no alerting
 - **Auth**: GitHub OIDC → two scoped IAM roles (CI read-only, used for `terraform plan`; CD ECR push + EKS)
 
 ---
@@ -19,6 +20,7 @@ DevSecOps final project — Python FastAPI service deployed on AWS EKS via GitOp
 PR opened
   └── ci.yml: pytest · Bandit · pip-audit · Gitleaks · Trivy · Checkov · terraform plan
       (all gates must pass — build-push skipped on PRs)
+      also runs: monitoring manifest validation (not a required check)
 
 Merged to main
   └── ci.yml: same gates + build-push to ECR (sha-<git-short-sha>), then cosign signing
@@ -31,6 +33,7 @@ Merged to main
                          verify cosign signature → kustomize edit set image → push overlay commit
                          → poll Argo CD until Synced at new commit
                          → kubectl rollout status (production)
+                         → read-only smoke tests (GET only) against production
 ```
 
 ---
@@ -43,7 +46,42 @@ Merged to main
 | 2 | `demo/trivy-finding` | PyYAML 5.1 (CVE-2020-14343, Critical 9.8) | Trivy + pip-audit | PR blocked |
 | 3 | `demo/bandit-finding` | String-concatenated SQL query | Bandit HIGH | PR blocked |
 
-All three branches have open draft PRs with CI results showing the blocks. **None are ever merged.**
+The demo PRs are closed; their CI results still show the blocks. **The branches are never merged.**
+
+---
+
+## Monitoring
+
+`make up` installs Prometheus and Grafana. Both are reached by port-forward only:
+
+```bash
+make grafana     # http://localhost:3000, prints the admin password
+make prometheus  # http://localhost:9090
+make load        # traffic on dev (make load NS=production sends reads only)
+```
+
+Grafana has two dashboards of our own: **Items API** (request rate, errors, latency, items
+created and deleted; dev or production) and **Deployment** (Argo CD sync and health, running
+image tag, pod restarts). Metrics are temporary and are lost when the cluster is destroyed.
+
+Chart versions are pinned in `infra/cluster/monitoring.tf` and updated by hand: Dependabot does
+not see them. The same applies to the VPC CNI add-on version in `infra/cluster/main.tf`.
+
+### Demo: healthy pod, broken app
+
+1. Run `make grafana` and `make load` in two terminals. Open **Items API**, environment `dev`,
+   time range "Last 15 minutes".
+2. Delete the database:
+   ```bash
+   kubectl exec -n dev deploy/items-api -- python -c "import os; os.remove('/data/items.db')"
+   ```
+3. `/items` now returns 500, while `/health` stays green. `kubectl get pods -n dev` shows the pod
+   Ready with no restarts, so Kubernetes sees no problem.
+4. Within about a minute the error rate turns red.
+5. Replace the pod. It creates a fresh database and the errors stop:
+   ```bash
+   kubectl delete pod -n dev -l app=items-api
+   ```
 
 ---
 
@@ -80,6 +118,9 @@ make bootstrap  # run once: S3 state bucket, ECR, IAM OIDC
 make up         # each session: EKS cluster + Argo CD (10–15 min)
 make kubeconfig # wire kubectl after make up
 make argocd     # Argo CD dashboard at http://localhost:8080 (port-forward, Ctrl+C to stop)
+make grafana    # Grafana at http://localhost:3000
+make prometheus # Prometheus at http://localhost:9090
+make load       # generate traffic for the dashboards
 make down       # end of session: delete Argo CD apps, then terraform destroy
 
 # If cluster was recreated mid-session and ECR tag already exists (immutable):
@@ -100,6 +141,8 @@ deploy/
   base/                 # Deployment, ClusterIP Service, NetworkPolicy
   overlays/dev/         # image tag — updated by cd.yml on every main push
   overlays/production/  # image tag — promoted by cd.yml after e2e passes
+  monitoring/           # chart values, ServiceMonitors, Grafana dashboards
+scripts/                # load generator, monitoring manifest validation
 infra/
   bootstrap/            # S3, ECR, IAM OIDC — run once per AWS account
   cluster/              # EKS, node group, Argo CD helm_release — run each session
@@ -107,8 +150,8 @@ infra/
   ci.yml                # PR + push: security gates + build-push (main only)
   cd.yml                # after CI on main: deploy-dev → e2e → deploy-prod
 Dockerfile              # python:3.12-slim, non-root user
-Makefile                # bootstrap / up / down / kubeconfig
-DESIGN.md               # all architecture decisions (ADR-0001 – ADR-0014)
+Makefile                # cluster lifecycle, port-forwards, load
+DESIGN.md               # all architecture decisions (ADR-0001 – ADR-0015)
 ```
 
 ---
