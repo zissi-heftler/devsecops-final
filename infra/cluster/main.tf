@@ -22,7 +22,7 @@ data "aws_subnets" "default" {
 }
 
 # ── EKS cluster ───────────────────────────────────────────────────────────────
-# ADR-0001: EKS with a single t3.medium node; destroyed after every session.
+# ADR-0001: EKS with a single t3.large node; destroyed after every session.
 
 resource "aws_eks_cluster" "main" {
   name     = var.project
@@ -231,7 +231,7 @@ resource "helm_release" "argocd" {
     value = "true"
   }
 
-  # Reduce resource footprint for a single t3.medium node.
+  # Reduce resource footprint for a single-node cluster.
   set {
     name  = "redis-ha.enabled"
     value = "false"

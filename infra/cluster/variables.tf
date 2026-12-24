@@ -13,7 +13,7 @@ variable "project" {
 variable "node_instance_type" {
   description = "EC2 instance type for the EKS node group"
   type        = string
-  default     = "t3.medium" # ADR-0001: t3.small cannot schedule ArgoCD + app simultaneously
+  default     = "t3.large" # ADR-0001, ADR-0015: room for Argo CD, the app and the monitoring stack
 }
 
 variable "cd_role_arn" {
