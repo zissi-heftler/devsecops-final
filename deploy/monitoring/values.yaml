@@ -1,0 +1,96 @@
+# Values for kube-prometheus-stack (ADR-0015). The chart version is pinned in
+# infra/cluster/monitoring.tf. Sized for one t3.large that also runs Argo CD and
+# both copies of the app.
+
+# The CRDs come from their own Argo CD Application (monitoring-crds).
+crds:
+  enabled: false
+
+# No alerting: dashboards only.
+alertmanager:
+  enabled: false
+
+# Recording rules stay, because the built-in dashboards use them. The groups set
+# to false hold only alerts, or belong to components that aren't scraped.
+defaultRules:
+  create: true
+  rules:
+    alertmanager: false
+    configReloaders: false
+    etcd: false
+    general: false
+    kubeApiserverSlos: false
+    kubeControllerManager: false
+    kubeProxy: false
+    kubernetesApps: false
+    kubernetesResources: false
+    kubernetesStorage: false
+    kubernetesSystem: false
+    kubeSchedulerAlerting: false
+    kubeSchedulerRecording: false
+    kubeStateMetrics: false
+    network: false
+    nodeExporterAlerting: false
+    prometheus: false
+    prometheusOperator: false
+
+# AWS hides these control-plane parts, and kube-proxy isn't needed.
+kubeControllerManager:
+  enabled: false
+kubeEtcd:
+  enabled: false
+kubeScheduler:
+  enabled: false
+kubeProxy:
+  enabled: false
+
+prometheusOperator:
+  # Off, so no webhook certificate jobs are needed. TLS goes with them: it uses
+  # the certificate those jobs would have created.
+  admissionWebhooks:
+    enabled: false
+  tls:
+    enabled: false
+  resources:
+    requests: {cpu: 50m, memory: 64Mi}
+    limits: {cpu: 200m, memory: 256Mi}
+  prometheusConfigReloader:
+    resources:
+      requests: {cpu: 10m, memory: 32Mi}
+      limits: {cpu: 50m, memory: 64Mi}
+
+prometheus:
+  prometheusSpec:
+    # Storage is an emptyDir (the default), so data goes with the pod.
+    retention: 1d
+    # Also pick up ServiceMonitors and PodMonitors that this chart didn't create.
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    resources:
+      requests: {cpu: 200m, memory: 512Mi}
+      limits: {cpu: 500m, memory: 1Gi}
+
+grafana:
+  # `make up` creates this Secret. The password is never in Git or Terraform state.
+  admin:
+    existingSecret: grafana-admin
+    userKey: admin-user
+    passwordKey: admin-password
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
+    limits: {cpu: 500m, memory: 512Mi}
+  # Loads dashboards and data sources from ConfigMaps.
+  sidecar:
+    resources:
+      requests: {cpu: 10m, memory: 80Mi}
+      limits: {cpu: 100m, memory: 160Mi}
+
+kube-state-metrics:
+  resources:
+    requests: {cpu: 10m, memory: 64Mi}
+    limits: {cpu: 100m, memory: 128Mi}
+
+prometheus-node-exporter:
+  resources:
+    requests: {cpu: 10m, memory: 32Mi}
+    limits: {cpu: 200m, memory: 64Mi}

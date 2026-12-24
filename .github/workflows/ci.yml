@@ -92,6 +92,30 @@ jobs:
       - name: Scan Terraform
         run: checkov -d infra/ --framework terraform --config-file .checkov.yaml
 
+  # Renders the monitoring charts and manifests and validates them (ADR-0015).
+  # Not a required check yet: making it one means adding it to the main ruleset.
+  monitoring:
+    name: Monitoring manifests (render + validate)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install helm and kubeconform (pinned, checksum verified)
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl -fsSLO https://get.helm.sh/helm-v3.22.2-linux-amd64.tar.gz
+          curl -fsSLO https://github.com/yannh/kubeconform/releases/download/v0.8.0/kubeconform-linux-amd64.tar.gz
+          sha256sum -c <<'SUMS'
+          ceb5ab7ba9f8e973a79c23fe68b5932dbf4f943cb2de0679aaf54e68794a9ffd  helm-v3.22.2-linux-amd64.tar.gz
+          9bc2bffbf71f261128533edaf912153948b7ff238f9a531ae6d34466ec287883  kubeconform-linux-amd64.tar.gz
+          SUMS
+          tar xzf helm-v3.22.2-linux-amd64.tar.gz
+          tar xzf kubeconform-linux-amd64.tar.gz kubeconform
+          sudo install linux-amd64/helm kubeconform /usr/local/bin/
+
+      - run: scripts/validate-monitoring.sh
+
   # Read-only plan of infra/cluster, so a PR shows what it would change in AWS.
   # Uses the CI role (ADR-0014): read-only, trusted on pull_request only.
   # Limited to infra/cluster: infra/bootstrap keeps local state, which CI cannot see.
