@@ -2,9 +2,20 @@ import os
 import sqlite3
 from contextlib import contextmanager
 from fastapi import FastAPI, HTTPException, Response
+from prometheus_client import Counter
+from prometheus_fastapi_instrumentator import Instrumentator
 from pydantic import BaseModel
 
 app = FastAPI(title="items-api")
+
+# Request count and latency for every route, served at /metrics. The probes and
+# the scrapes themselves are left out so they don't drown out real traffic.
+Instrumentator(excluded_handlers=["^/health$", "^/metrics$"]).instrument(app).expose(
+    app, include_in_schema=False
+)
+
+ITEMS_CREATED = Counter("items_created_total", "Items created.")
+ITEMS_DELETED = Counter("items_deleted_total", "Items deleted.")
 
 DB_PATH = os.environ.get("DB_PATH", "items.db")
 
@@ -55,7 +66,8 @@ def list_items():
 def create_item(item: ItemIn):
     with get_conn() as conn:
         cur = conn.execute("INSERT INTO items (name) VALUES (?)", (item.name,))
-        return {"id": cur.lastrowid, "name": item.name}
+    ITEMS_CREATED.inc()  # after the commit, so failed writes aren't counted
+    return {"id": cur.lastrowid, "name": item.name}
 
 
 @app.delete("/items/{item_id}", status_code=204)
@@ -64,4 +76,5 @@ def delete_item(item_id: int):
         result = conn.execute("DELETE FROM items WHERE id = ?", (item_id,))
         if result.rowcount == 0:
             raise HTTPException(status_code=404, detail="item not found")
+    ITEMS_DELETED.inc()
     return Response(status_code=204)
