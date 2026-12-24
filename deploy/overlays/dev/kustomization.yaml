@@ -9,7 +9,7 @@ resources:
 images:
 - name: items-api
   newName: 104402277595.dkr.ecr.us-east-1.amazonaws.com/devsecops-final
-  newTag: sha-e1113f9
+  newTag: sha-a49e668
 
 # Step 4 of MONITORING_PLAN.md, tried in dev before it moves to base (ADR-0015).
 # The label lets a ServiceMonitor select the Service, the port name lets it
