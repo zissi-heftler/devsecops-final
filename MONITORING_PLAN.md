@@ -9,7 +9,7 @@ step should be understood and explained, not only completed.
 
 | Step | What | Branch | Status |
 |---|---|---|---|
-| 1 | Move the node to t3.large | `feat/node-t3-large` | In progress |
+| 1 | Move the node to t3.large | `feat/node-t3-large` | Done (#87) |
 | 2 | Add metrics to the app | `feat/app-metrics` | Done (#86) |
 | 3 | Install Prometheus and Grafana | `feat/monitoring-stack` | Not started |
 | 4 | Connect the app and Argo CD | `feat/monitoring-scrape` | Not started |
