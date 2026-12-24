@@ -21,6 +21,14 @@ helm template monitoring-stack kube-prometheus-stack --repo "$repo" \
   --values deploy/monitoring/values.yaml >"$out/stack.yaml"
 kubectl kustomize deploy/monitoring >"$out/config.yaml"
 
+# To kubeconform a dashboard is only a string in a ConfigMap, so parse it here.
+for dashboard in deploy/monitoring/dashboards/*.json; do
+  python3 -m json.tool "$dashboard" >/dev/null || {
+    echo "invalid JSON: $dashboard" >&2
+    exit 1
+  }
+done
+
 # CustomResourceDefinition has no schema in the default set. The catalog is
 # pinned to a commit, so a change there can't break this check.
 catalog=https://raw.githubusercontent.com/datreeio/CRDs-catalog/949aa8790a8382b195262b7b0655f7c91989fb62
