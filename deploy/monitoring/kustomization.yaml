@@ -6,4 +6,6 @@ kind: Kustomization
 
 namespace: monitoring
 
-resources: []
+resources:
+  - servicemonitor-items-api.yaml
+  - servicemonitor-argocd.yaml

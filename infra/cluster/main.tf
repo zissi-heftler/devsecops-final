@@ -253,6 +253,21 @@ resource "helm_release" "argocd" {
     value = "1"
   }
 
+  # Metrics Services, scraped by Prometheus (ADR-0015). The ServiceMonitor is in
+  # deploy/monitoring/.
+  set {
+    name  = "controller.metrics.enabled"
+    value = "true"
+  }
+  set {
+    name  = "server.metrics.enabled"
+    value = "true"
+  }
+  set {
+    name  = "repoServer.metrics.enabled"
+    value = "true"
+  }
+
   depends_on = [aws_eks_node_group.main]
 
   timeout = 600
