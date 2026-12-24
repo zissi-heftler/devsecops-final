@@ -18,9 +18,10 @@ up:
 # hangs, then destroy the cluster.  Skipping step 1 causes terraform destroy
 # to block on finalizers or leave dangling AWS resources.
 # The monitoring apps go first, so the CRDs (monitoring-crds) are still there
-# while the resources that use them are removed.
+# while the resources that use them are removed. The script also removes a
+# Prometheus finalizer that would block the delete forever.
 down:
-	kubectl delete application -n argocd monitoring-config monitoring-stack --ignore-not-found
+	scripts/delete-monitoring.sh
 	kubectl delete application -n argocd --all --ignore-not-found
 	cd infra/cluster && terraform destroy
 
