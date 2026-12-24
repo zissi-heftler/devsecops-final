@@ -1,0 +1,16 @@
+# Scrapes /metrics on the app in both environments. It lives here, not in
+# deploy/base/, so a monitoring problem can't block an app deployment.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: items-api
+spec:
+  namespaceSelector:
+    matchNames:
+      - dev
+      - production
+  selector:
+    matchLabels:
+      app: items-api
+  endpoints:
+    - port: http

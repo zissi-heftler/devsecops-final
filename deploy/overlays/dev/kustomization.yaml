@@ -10,3 +10,30 @@ images:
 - name: items-api
   newName: 104402277595.dkr.ecr.us-east-1.amazonaws.com/devsecops-final
   newTag: sha-483b270
+
+# Step 4 of MONITORING_PLAN.md, tried in dev before it moves to base (ADR-0015).
+patches:
+# The label lets a ServiceMonitor select the Service, the port name lets it
+# refer to the port.
+- patch: |-
+    apiVersion: v1
+    kind: Service
+    metadata:
+      name: items-api
+      labels:
+        app: items-api
+    spec:
+      ports:
+      - port: 80
+        name: http
+# Let Prometheus in the monitoring namespace reach port 8000.
+- target:
+    kind: NetworkPolicy
+    name: items-api
+  patch: |-
+    - op: add
+      path: /spec/ingress/0/from/-
+      value:
+        namespaceSelector:
+          matchLabels:
+            kubernetes.io/metadata.name: monitoring

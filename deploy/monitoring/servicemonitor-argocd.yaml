@@ -1,0 +1,17 @@
+# Scrapes the Argo CD controller, server and repo server. Their metrics Services
+# are turned on in infra/cluster/main.tf. The Argo CD chart can't create this
+# itself: it is installed before the ServiceMonitor CRD exists.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: argocd
+spec:
+  namespaceSelector:
+    matchNames:
+      - argocd
+  selector:
+    matchLabels:
+      app.kubernetes.io/part-of: argocd
+  endpoints:
+    # Only the metrics Services have a port with this name.
+    - port: http-metrics
